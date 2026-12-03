@@ -3,6 +3,7 @@ import {
   Suspense,
   createContext,
   createEffect,
+  createMemo,
   createSignal,
   batch,
   untrack,
@@ -20,6 +21,7 @@ import {
   CodeBlockDownloadButton,
 } from "./code-block";
 import { MermaidControls, MermaidDiagram, sanitizeMermaid } from "./mermaid";
+import { RawCodeBlock } from "./raw-code-block";
 import { control, useCn, type HostProps } from "./ui-utils";
 
 let mermaidRenderId = 0;
@@ -62,22 +64,35 @@ export function FeatureBlock(props: {
 }) {
   const context = useContext(FeatureContext)!;
   const cn = useCn();
-  const isIncomplete = useIsCodeFenceIncomplete();
+  // The block's flag is derived from a document-wide list; settle it to a
+  // value so later blocks streaming in do not re-request an unchanged chart.
+  const isIncomplete = createMemo(useIsCodeFenceIncomplete());
   const [binding, setBinding] =
     createSignal<(el: globalThis.Element) => void>();
   const source = () => fencedCode(props.element())!;
+  // Re-parsed blocks hand over new HAST nodes for unchanged fences. Compare by
+  // value so an unchanged chart keeps its SVG instead of rendering again.
+  const language = createMemo(() => source().language);
+  const chart = createMemo(() => source().code);
   const renderer = () =>
     context.plugins?.renderers?.find((renderer) =>
       Array.isArray(renderer.language)
-        ? renderer.language.includes(source().language)
-        : renderer.language === source().language,
+        ? renderer.language.includes(language())
+        : renderer.language === language(),
     );
   const diagram = () => {
     const plugin = context.plugins?.mermaid;
-    return plugin?.language === source().language ? plugin : undefined;
+    return plugin?.language === language() ? plugin : undefined;
   };
+  // Verbatim languages; custom renderers and the Mermaid plugin take precedence.
+  const raw = () =>
+    !!language() &&
+    !!context.codeBlockRawLanguages?.includes(language()) &&
+    !diagram();
   const [svg, setSvg] = createSignal("");
   const [error, setError] = createSignal("");
+  // Original thrown value for custom error components (Jison `hash`, etc.).
+  const [errorCause, setErrorCause] = createSignal<unknown>();
   const [container, setContainer] = createSignal<HTMLDivElement>();
   const [ready, setReady] = createSignal(
     !isServer && typeof IntersectionObserver === "undefined",
@@ -180,13 +195,24 @@ export function FeatureBlock(props: {
             success = true;
           }
         } catch (cause) {
-          if (!disposed && request.revision === revision)
-            setError(
-              cause instanceof Error
-                ? cause.message
-                : (context.translations?.errorMermaid ??
-                    defaultTranslations.errorMermaid),
-            );
+          // A partial chart fails to parse while its fence streams, and the
+          // rest of the chart is still on its way. Keep showing the loader
+          // instead; the error shows once the fence closes and the final
+          // chart fails (closing re-renders even an unchanged chart).
+          if (
+            !disposed &&
+            request.revision === revision &&
+            !untrack(isIncomplete)
+          )
+            batch(() => {
+              setError(
+                cause instanceof Error
+                  ? cause.message
+                  : (context.translations?.errorMermaid ??
+                      defaultTranslations.errorMermaid),
+              );
+              setErrorCause(() => cause);
+            });
         }
         // Yield the layout's elapsed time while streaming, but final fence closure
         // and explicit retry wake the loop immediately (even with unchanged code).
@@ -211,7 +237,7 @@ export function FeatureBlock(props: {
   createEffect(() => {
     const attempt = retry();
     if (attempt) wake?.();
-    const block = source();
+    const code = chart();
     const plugin = diagram();
     const config = context.mermaid?.config;
     const incomplete = isIncomplete();
@@ -226,8 +252,9 @@ export function FeatureBlock(props: {
       setError("");
       return;
     }
-    pending = { plugin, config, code: block.code, revision };
+    pending = { plugin, config, code, revision };
     setError("");
+    setErrorCause(undefined);
     if (!incomplete) wake?.();
     if (visible) void drain();
   });
@@ -236,159 +263,171 @@ export function FeatureBlock(props: {
       when={renderer()}
       fallback={
         <Show
-          when={diagram()}
+          when={!raw()}
           fallback={
-            <CodeBlock
-              {...props.hostProps}
+            <RawCodeBlock
               code={source().code}
-              language={source().language}
               isIncomplete={isIncomplete()}
-              startLine={Math.max(
-                1,
-                Number(source().meta?.match(/startLine=(\d+)/)?.[1] ?? 1),
-              )}
-              lineNumbers={
-                /\bnoLineNumbers\b/.test(source().meta ?? "")
-                  ? false
-                  : context.lineNumbers
-              }
-            >
-              <Show when={control("code", "copy")()}>
-                <CodeBlockCopyButton
-                  onCopy={() => {
-                    const config =
-                      typeof context.controls === "object"
-                        ? context.controls.code
-                        : undefined;
-                    if (
-                      typeof config === "object" &&
-                      typeof config.copy === "object"
-                    )
-                      config.copy.onCopy?.();
-                  }}
-                  onError={(error: Error) => {
-                    const config =
-                      typeof context.controls === "object"
-                        ? context.controls.code
-                        : undefined;
-                    if (
-                      typeof config === "object" &&
-                      typeof config.copy === "object"
-                    )
-                      config.copy.onError?.(error);
-                  }}
-                />
-              </Show>
-              <Show when={control("code", "download")()}>
-                <CodeBlockDownloadButton language={source().language} />
-              </Show>
-            </CodeBlock>
+              language={language()}
+            />
           }
         >
-          <Suspense fallback={<CodeBlockSkeleton />}>
-            <div
-              ref={setContainer}
-              data-streamdown="mermaid"
-              dir="ltr"
-              aria-busy={!svg() && !error()}
-            >
-              <Show
-                when={svg()}
-                fallback={
-                  <Show when={!error()}>
-                    <Show
-                      when={!isServer}
-                      fallback={
-                        <pre>
-                          <code>{source().code}</code>
-                        </pre>
-                      }
-                    >
-                      <Show
-                        when={ready()}
-                        fallback={
-                          <div
-                            class={cn("my-4 min-h-[200px]")}
-                            style={{ "min-height": "200px" }}
-                          />
-                        }
-                      >
-                        <div
-                          role="status"
-                          class={cn("my-4 flex justify-center p-4")}
-                        >
-                          <div
-                            class={cn(
-                              "flex items-center space-x-2 text-muted-foreground",
-                            )}
-                          >
-                            <div
-                              aria-hidden="true"
-                              class={cn(
-                                "h-4 w-4 animate-spin rounded-full border-current border-b-2",
-                              )}
-                            />
-                            <span class={cn("text-sm")}>
-                              Loading diagram...
-                            </span>
-                          </div>
-                        </div>
-                      </Show>
-                    </Show>
-                  </Show>
+          <Show
+            when={diagram()}
+            fallback={
+              <CodeBlock
+                {...props.hostProps}
+                code={source().code}
+                language={source().language}
+                isIncomplete={isIncomplete()}
+                startLine={Math.max(
+                  1,
+                  Number(source().meta?.match(/startLine=(\d+)/)?.[1] ?? 1),
+                )}
+                lineNumbers={
+                  /\bnoLineNumbers\b/.test(source().meta ?? "")
+                    ? false
+                    : context.lineNumbers
                 }
               >
-                <MermaidDiagram
-                  chart={source().code}
-                  svg={svg()}
-                  bindFunctions={binding()}
-                  showControls={!!control("mermaid", "panZoom")()}
-                />
-              </Show>
-              <Show when={svg()}>
-                <MermaidControls
-                  chart={source().code}
-                  svg={svg()}
-                  bindFunctions={binding()}
-                />
-              </Show>
-              <Show when={error() && !svg()}>
+                <Show when={control("code", "copy")()}>
+                  <CodeBlockCopyButton
+                    onCopy={() => {
+                      const config =
+                        typeof context.controls === "object"
+                          ? context.controls.code
+                          : undefined;
+                      if (
+                        typeof config === "object" &&
+                        typeof config.copy === "object"
+                      )
+                        config.copy.onCopy?.();
+                    }}
+                    onError={(error: Error) => {
+                      const config =
+                        typeof context.controls === "object"
+                          ? context.controls.code
+                          : undefined;
+                      if (
+                        typeof config === "object" &&
+                        typeof config.copy === "object"
+                      )
+                        config.copy.onError?.(error);
+                    }}
+                  />
+                </Show>
+                <Show when={control("code", "download")()}>
+                  <CodeBlockDownloadButton language={source().language} />
+                </Show>
+              </CodeBlock>
+            }
+          >
+            <Suspense fallback={<CodeBlockSkeleton />}>
+              <div
+                ref={setContainer}
+                data-streamdown="mermaid"
+                dir="ltr"
+                aria-busy={!svg() && !error()}
+              >
                 <Show
-                  when={context.mermaid?.errorComponent}
+                  when={svg()}
                   fallback={
-                    <div role="alert" class={cn("rounded-md bg-red-50 p-4")}>
-                      <p class={cn("font-mono text-red-700 text-sm")}>
-                        Mermaid Error: {error()}
-                      </p>
-                      <details class={cn("mt-2")}>
-                        <summary
-                          class={cn("cursor-pointer text-red-600 text-xs")}
+                    <Show when={!error()}>
+                      <Show
+                        when={!isServer}
+                        fallback={
+                          <pre>
+                            <code>{source().code}</code>
+                          </pre>
+                        }
+                      >
+                        <Show
+                          when={ready()}
+                          fallback={
+                            <div
+                              class={cn("my-4 min-h-[200px]")}
+                              style={{ "min-height": "200px" }}
+                            />
+                          }
                         >
-                          Show Code
-                        </summary>
-                        <pre
-                          class={cn(
-                            "mt-2 overflow-x-auto rounded bg-red-100 p-2 text-red-800 text-xs",
-                          )}
-                        >
-                          {source().code}
-                        </pre>
-                      </details>
-                    </div>
+                          <div
+                            role="status"
+                            class={cn("my-4 flex justify-center p-4")}
+                          >
+                            <div
+                              class={cn(
+                                "flex items-center space-x-2 text-muted-foreground",
+                              )}
+                            >
+                              <div
+                                aria-hidden="true"
+                                class={cn(
+                                  "h-4 w-4 animate-spin rounded-full border-current border-b-2",
+                                )}
+                              />
+                              <span class={cn("text-sm")}>
+                                Loading diagram...
+                              </span>
+                            </div>
+                          </div>
+                        </Show>
+                      </Show>
+                    </Show>
                   }
                 >
-                  {(ErrorComponent) => (
-                    <Dynamic
-                      component={ErrorComponent()}
-                      chart={source().code}
-                      error={error()}
-                      retry={() => setRetry((value) => value + 1)}
-                    />
-                  )}
+                  <MermaidDiagram
+                    chart={source().code}
+                    svg={svg()}
+                    bindFunctions={binding()}
+                    showControls={!!control("mermaid", "panZoom")()}
+                  />
                 </Show>
-              </Show>
-            </div>
-          </Suspense>
+                <Show when={svg()}>
+                  <MermaidControls
+                    chart={source().code}
+                    svg={svg()}
+                    bindFunctions={binding()}
+                  />
+                </Show>
+                <Show when={error() && !svg()}>
+                  <Show
+                    when={context.mermaid?.errorComponent}
+                    fallback={
+                      <div role="alert" class={cn("rounded-md bg-red-50 p-4")}>
+                        <p class={cn("font-mono text-red-700 text-sm")}>
+                          Mermaid Error: {error()}
+                        </p>
+                        <details class={cn("mt-2")}>
+                          <summary
+                            class={cn("cursor-pointer text-red-600 text-xs")}
+                          >
+                            Show Code
+                          </summary>
+                          <pre
+                            class={cn(
+                              "mt-2 overflow-x-auto rounded bg-red-100 p-2 text-red-800 text-xs",
+                            )}
+                          >
+                            {source().code}
+                          </pre>
+                        </details>
+                      </div>
+                    }
+                  >
+                    {(ErrorComponent) => (
+                      <Dynamic
+                        component={ErrorComponent()}
+                        cause={errorCause()}
+                        chart={source().code}
+                        error={error()}
+                        retry={() => setRetry((value) => value + 1)}
+                      />
+                    )}
+                  </Show>
+                </Show>
+              </div>
+            </Suspense>
+          </Show>
         </Show>
       }
     >

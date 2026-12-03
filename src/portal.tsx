@@ -1,5 +1,5 @@
 /**
- * Adapted from Vercel Streamdown 2.7.1.
+ * Adapted from Vercel Streamdown 2.8.1.
  * Copyright 2023 Vercel, Inc.
  * Licensed under Apache-2.0; see LICENSE-STREAMDOWN and ATTRIBUTION.md.
  */
@@ -29,6 +29,12 @@ export function Overlay(p: {
   label?: string;
   target?: PortalTarget;
   kind?: string;
+  /**
+   * Element that receives focus when the dialog closes. Defaults to the
+   * element focused before opening; some browsers do not focus a button on
+   * mouse click, so fullscreen buttons and links pass themselves.
+   */
+  trigger?: () => HTMLElement | undefined;
 }) {
   const c = useFeatures(),
     t = useTranslation();
@@ -36,7 +42,11 @@ export function Overlay(p: {
   createEffect(() => {
     const el = node();
     if (!p.open || !el || isServer) return;
-    const previous = document.activeElement as HTMLElement | null;
+    const previous =
+      p.trigger?.() ??
+      (document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null);
     stack.push(el);
     if (locks++ === 0) {
       overflow = document.body.style.overflow;
@@ -45,9 +55,11 @@ export function Overlay(p: {
     const focusable = () =>
       Array.from(
         el.querySelectorAll<HTMLElement>(
-          'button:not([disabled]),a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])',
+          'button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])',
         ),
-      ).filter((x) => !x.hidden);
+      ).filter(
+        (x) => x.tabIndex >= 0 && !x.hasAttribute("disabled") && !x.hidden,
+      );
     queueMicrotask(() => {
       if (stack.includes(el)) (focusable()[0] ?? el).focus();
     });
@@ -103,15 +115,17 @@ export function Overlay(p: {
             if (e.target === e.currentTarget) p.onClose();
           }}
         >
-          <button
-            class="sd-overlay-close"
-            type="button"
-            title={t("exitFullscreen")}
-            aria-label={t("close")}
-            onClick={p.onClose}
-          >
-            <UiIcon name="XIcon" size={20} />
-          </button>
+          <Show when={p.kind !== "link-safety-modal"}>
+            <button
+              class="sd-overlay-close"
+              type="button"
+              title={t("exitFullscreen")}
+              aria-label={t("close")}
+              onClick={p.onClose}
+            >
+              <UiIcon name="XIcon" size={20} />
+            </button>
+          </Show>
           {p.children}
         </div>
       </Portal>

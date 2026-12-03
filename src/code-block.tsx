@@ -1,5 +1,5 @@
 /**
- * Adapted from Vercel Streamdown 2.7.1.
+ * Adapted from Vercel Streamdown 2.8.1.
  * Copyright 2023 Vercel, Inc.
  * Licensed under Apache-2.0; see LICENSE-STREAMDOWN and ATTRIBUTION.md.
  */
@@ -238,8 +238,16 @@ export function CodeBlockDownloadButton(p: CodeBlockDownloadButtonProps) {
       aria-label={t("downloadFile")}
       onClick={() => {
         try {
+          // Fence languages are matched case-insensitively, like the highlighter
+          // does, and only the map's own keys count, so names like
+          // "constructor" fall back to .txt.
+          const language = p.language?.toLowerCase();
+          const extension =
+            language && Object.hasOwn(languageExtensionMap, language)
+              ? languageExtensionMap[language]
+              : "txt";
           save(
-            `${filename(c.controls, "code", "file")}.${languageExtensionMap[p.language ?? ""] ?? "txt"}`,
+            `${filename(c.controls, "code", "file")}.${extension}`,
             p.code ?? ctx.code,
           );
           p.onDownload?.();

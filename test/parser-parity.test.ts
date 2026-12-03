@@ -76,8 +76,11 @@ describe("Markdown pipeline parity", () => {
       expect(targets.has(String(node.properties.href).slice(1))).toBe(true);
     }
     expect(targets.has("user-content-fn-1")).toBe(true);
-    // Upstream explicitly disables the sanitizer prefix to avoid double-prefixing footnotes.
-    expect(targets.has("location")).toBe(true);
+    // 2.8.0 restores the sanitizer prefix so raw ids cannot clobber window,
+    // and strips the doubled prefix from footnote ids.
+    expect(targets.has("user-content-location")).toBe(true);
+    expect(targets.has("location")).toBe(false);
+    expect([...targets].some((id) => /user-content-user-content-/.test(String(id)))).toBe(false);
   });
 
   it("extends only default sanitization for custom tags, preserves literal labels and code examples", () => {

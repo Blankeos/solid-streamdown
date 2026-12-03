@@ -141,8 +141,21 @@ for (const mode of ["global", "panZoom"] as const) {
     await expect(
       diagram.getByRole("button", { name: "Reset zoom and pan", exact: true }),
     ).toHaveCount(0);
+    // Streamdown 2.8.1: with zoom buttons hidden, a plain wheel scrolls the
+    // page past the diagram; ctrl + wheel (and trackpad pinch) still zooms.
+    const prevented = await viewport.evaluate((el) => {
+      const event = new WheelEvent("wheel", {
+        deltaY: 100,
+        bubbles: true,
+        cancelable: true,
+      });
+      el.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    expect(prevented).toBe(false);
+    await expect(content).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
     for (let i = 0; i < 12; i++)
-      await viewport.dispatchEvent("wheel", { deltaY: 100 });
+      await viewport.dispatchEvent("wheel", { deltaY: 100, ctrlKey: true });
     await expect(content).toHaveCSS(
       "transform",
       "matrix(0.1, 0, 0, 0.1, 0, 0)",
@@ -178,7 +191,7 @@ for (const mode of ["global", "panZoom"] as const) {
       for (let i = 0; i < 12; i++)
         await dialog
           .locator(".sd-panzoom-viewport")
-          .dispatchEvent("wheel", { deltaY: 100 });
+          .dispatchEvent("wheel", { deltaY: 100, ctrlKey: true });
       await expect(dialog.locator(".sd-panzoom-content")).toHaveCSS(
         "transform",
         "matrix(0.1, 0, 0, 0.1, 0, 0)",

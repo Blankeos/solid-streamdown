@@ -1,6 +1,7 @@
 import {
   Show,
   createEffect,
+  createMemo,
   createSignal,
   onCleanup,
   type JSX,
@@ -52,6 +53,9 @@ export function PanZoom(p: {
     [height, setHeight] = createSignal<number>();
   const [minimum, setMinimum] = createSignal(p.minZoom ?? 0.5);
   const [panning, setPanning] = createSignal(false);
+  // Resolve under the owner: callers may pass a getter that reads context,
+  // which a wheel listener running outside the owner would not see.
+  const controlsShown = createMemo(() => p.showControls !== false);
   let base = p.initialZoom ?? 1,
     user = false,
     start:
@@ -115,6 +119,10 @@ export function PanZoom(p: {
         : undefined;
     observer?.observe(el);
     const wheel = (e: WheelEvent) => {
+      // With the zoom controls hidden (controls.mermaid.panZoom: false) there
+      // is no reset button, so a plain wheel scrolls the page past the diagram.
+      // Ctrl + wheel (and a trackpad pinch, sent as one) still zooms.
+      if (!(controlsShown() || e.ctrlKey)) return;
       e.preventDefault();
       change(e.deltaY > 0 ? -(p.zoomStep ?? 0.1) : (p.zoomStep ?? 0.1));
     };
@@ -183,7 +191,7 @@ export function PanZoom(p: {
           {p.children}
         </div>
       </div>{" "}
-      <Show when={p.showControls !== false}>
+      <Show when={controlsShown()}>
         <div class="sd-controls">
           <button
             type="button"
@@ -270,6 +278,7 @@ export function MermaidControls(p: {
             : "text/plain",
       );
       setOpen(false);
+      setFullOpen(false);
     } catch (e) {
       if (!disposed) console.error(e);
     }
@@ -281,45 +290,62 @@ export function MermaidControls(p: {
       ? conf.copy
       : {};
   };
+  const [fullOpen, setFullOpen] = createSignal(false);
+  let trigger: HTMLButtonElement | undefined;
+  const close = () => {
+    setFull(false);
+    setFullOpen(false);
+  };
+  // Inline and fullscreen toolbars share copy callbacks and downloads.
+  const copyButton = () => (
+    <Show when={control("mermaid", "copy")()}>
+      <CodeBlockCopyButton
+        code={p.chart}
+        onCopy={() => callbacks().onCopy?.()}
+        onError={(e: Error) => callbacks().onError?.(e)}
+      />
+    </Show>
+  );
+  const downloadDropdown = (
+    isOpen: () => boolean,
+    setIsOpen: (value: boolean) => void,
+  ) => (
+    <Show when={control("mermaid", "download")()}>
+      <Dropdown
+        label={t("downloadDiagram")}
+        disabled={c.isAnimating}
+        open={isOpen()}
+        setOpen={setIsOpen}
+        options={(["svg", "png", "mmd"] as const).map((format) => ({
+          label: t(
+            format === "svg"
+              ? "mermaidFormatSvg"
+              : format === "png"
+                ? "mermaidFormatPng"
+                : "mermaidFormatMmd",
+          ),
+          title: t(
+            format === "svg"
+              ? "downloadDiagramAsSvg"
+              : format === "png"
+                ? "downloadDiagramAsPng"
+                : "downloadDiagramAsMmd",
+          ),
+          action: () => void download(format),
+        }))}
+      >
+        <UiIcon name="DownloadIcon" />
+      </Dropdown>
+    </Show>
+  );
   return (
     <>
       <div class="sd-controls">
-        <Show when={control("mermaid", "copy")()}>
-          <CodeBlockCopyButton
-            code={p.chart}
-            onCopy={() => callbacks().onCopy?.()}
-            onError={(e: Error) => callbacks().onError?.(e)}
-          />
-        </Show>
-        <Show when={control("mermaid", "download")()}>
-          <Dropdown
-            label={t("downloadDiagram")}
-            disabled={c.isAnimating}
-            open={open()}
-            setOpen={setOpen}
-            options={(["svg", "png", "mmd"] as const).map((format) => ({
-              label: t(
-                format === "svg"
-                  ? "mermaidFormatSvg"
-                  : format === "png"
-                    ? "mermaidFormatPng"
-                    : "mermaidFormatMmd",
-              ),
-              title: t(
-                format === "svg"
-                  ? "downloadDiagramAsSvg"
-                  : format === "png"
-                    ? "downloadDiagramAsPng"
-                    : "downloadDiagramAsMmd",
-              ),
-              action: () => void download(format),
-            }))}
-          >
-            <UiIcon name="DownloadIcon" />
-          </Dropdown>
-        </Show>
+        {copyButton()}
+        {downloadDropdown(open, setOpen)}
         <Show when={control("mermaid", "fullscreen")()}>
           <button
+            ref={trigger}
             type="button"
             title={t("viewFullscreen")}
             aria-label={t("viewFullscreen")}
@@ -332,9 +358,14 @@ export function MermaidControls(p: {
       </div>
       <Overlay
         open={full()}
-        onClose={() => setFull(false)}
+        onClose={close}
         kind="mermaid-fullscreen"
+        trigger={() => trigger}
       >
+        <div class="sd-controls">
+          {downloadDropdown(fullOpen, setFullOpen)}
+          {copyButton()}
+        </div>
         <MermaidDiagram
           fullscreen
           chart={p.chart}

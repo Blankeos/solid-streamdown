@@ -1,5 +1,5 @@
 /**
- * Adapted from Vercel Streamdown 2.7.1.
+ * Adapted from Vercel Streamdown 2.8.1.
  * Copyright 2023 Vercel, Inc.
  * Licensed under Apache-2.0; see LICENSE-STREAMDOWN and ATTRIBUTION.md.
  */
@@ -36,6 +36,7 @@ export function LinkComponent(p: HostProps<"a">) {
   let revision = 0,
     disposed = false,
     timer: ReturnType<typeof setTimeout> | undefined;
+  let trigger: HTMLButtonElement | undefined;
   onCleanup(() => {
     disposed = true;
     ++revision;
@@ -91,6 +92,7 @@ export function LinkComponent(p: HostProps<"a">) {
       }
     >
       <button
+        ref={trigger}
         type="button"
         data-streamdown="link"
         data-incomplete={p.href === "streamdown:incomplete-link"}
@@ -103,7 +105,7 @@ export function LinkComponent(p: HostProps<"a">) {
           "font-family": "inherit",
           "font-size": "inherit",
           cursor: "pointer",
-          "text-align": "left",
+          "text-align": "start",
         }}
       >
         {p.children}
@@ -116,6 +118,7 @@ export function LinkComponent(p: HostProps<"a">) {
             onClose={modal.onClose}
             label={t("openExternalLink")}
             kind="link-safety-modal"
+            trigger={() => trigger}
           >
             <div
               class={`sd-link-modal ${cn("relative mx-4 flex w-full max-w-md flex-col gap-4 rounded-xl border bg-background p-6 shadow-lg")}`}
@@ -132,7 +135,7 @@ export function LinkComponent(p: HostProps<"a">) {
                 {p.href}
               </div>
               <button
-                class={`sd-link-close ${cn("absolute top-4 right-4 rounded-md p-1 text-muted-foreground transition-all hover:bg-muted hover:text-foreground")}`}
+                class={`sd-link-close ${cn("absolute end-4 top-4 rounded-md p-1 text-muted-foreground transition-all hover:bg-muted hover:text-foreground")}`}
                 aria-label={t("close")}
                 type="button"
                 onClick={modal.onClose}

@@ -4,13 +4,15 @@ import type { StreamdownProps } from "./types";
 /** The upstream public context contract, with native Solid component fields. */
 export interface StreamdownContextType {
   codeBlockMaxHeight: number | string;
+  /** Code fence languages rendered verbatim without highlighting. */
+  codeBlockRawLanguages?: string[] | undefined;
   controls: NonNullable<StreamdownProps["controls"]>;
   isAnimating: boolean;
   lineNumbers: boolean;
-  linkSafety?: StreamdownProps["linkSafety"];
-  mermaid?: StreamdownProps["mermaid"];
+  linkSafety?: StreamdownProps["linkSafety"] | undefined;
+  mermaid?: StreamdownProps["mermaid"] | undefined;
   mode: "static" | "streaming";
-  portal?: StreamdownProps["portal"];
+  portal?: StreamdownProps["portal"] | undefined;
   shikiTheme: NonNullable<StreamdownProps["shikiTheme"]>;
   tableMaxHeight: number | string;
 }

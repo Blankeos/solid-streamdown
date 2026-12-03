@@ -1,5 +1,5 @@
 /**
- * Adapted from Vercel Streamdown 2.7.1.
+ * Adapted from Vercel Streamdown 2.8.1.
  * Copyright 2023 Vercel, Inc.
  * Licensed under Apache-2.0; see LICENSE-STREAMDOWN and ATTRIBUTION.md.
  */
@@ -8,13 +8,51 @@ import { useContext, type JSX } from "solid-js";
 import { Dynamic, isServer } from "solid-js/web";
 import { FeatureContext, defaultStreamdownContext } from "./streamdown-context";
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 import {
   defaultIcons,
   defaultTranslations,
   type IconMap,
   type StreamdownTranslations,
 } from "./controls";
+/**
+ * Logical utilities (`ps`, `pe`, `ms`, `me`, `border-s`, `border-e`, `start`,
+ * `end`) and their physical counterparts control the same box edge, but
+ * tailwind-merge does not know that: by default `twMerge("ps-4", "pl-2")`
+ * keeps both, so a consumer `className` override is decided by stylesheet
+ * order instead of by the order the caller wrote the classes.
+ *
+ * Direction is a runtime property, so a static merge cannot tell whether `ps`
+ * resolves to `pl` or `pr`. Treating both as conflicting means the last class
+ * written wins, which matches caller intent.
+ */
+const logicalPhysicalConflicts = {
+  ps: ["pl", "pr"],
+  pe: ["pl", "pr"],
+  pl: ["ps", "pe"],
+  pr: ["ps", "pe"],
+  px: ["ps", "pe"],
+  ms: ["ml", "mr"],
+  me: ["ml", "mr"],
+  ml: ["ms", "me"],
+  mr: ["ms", "me"],
+  mx: ["ms", "me"],
+  "border-w-s": ["border-w-l", "border-w-r"],
+  "border-w-e": ["border-w-l", "border-w-r"],
+  "border-w-l": ["border-w-s", "border-w-e"],
+  "border-w-r": ["border-w-s", "border-w-e"],
+  "border-w-x": ["border-w-s", "border-w-e"],
+  start: ["left", "right"],
+  end: ["left", "right"],
+  left: ["start", "end"],
+  right: ["start", "end"],
+  "inset-x": ["start", "end"],
+} as const;
+
+const twMerge = extendTailwindMerge({
+  extend: { conflictingClassGroups: logicalPhysicalConflicts },
+});
+
 export function useFeatures() {
   const context = useContext(FeatureContext);
   return new Proxy(context, {

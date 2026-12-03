@@ -33,11 +33,25 @@ import { Block, normalizeHtmlIndentation, type BlockProps } from "./block";
 import { rehypeBlockDirection } from "./block-direction";
 import { detectTextDirection } from "./detect-direction";
 import { hasIncompleteCodeFence, hasTable } from "./incomplete-code-utils";
-import { parseMarkdownIntoBlocks } from "./utils/parse-blocks";
+import {
+  hasFootnoteDefinition,
+  hasFootnoteReference,
+  hasLinkDefinition,
+  parseMarkdownIntoBlocks,
+} from "./utils/parse-blocks";
+import {
+  advanceStableLength,
+  repairStream,
+  type StreamRepairState,
+} from "./stream-repair";
 import type { ParseOptions } from "./parser";
 import { defaultComponents } from "./public-components";
 import { createCn } from "./ui-utils";
 import { defaultStreamdownContext } from "./streamdown-context";
+import {
+  collectRawHtmlIds,
+  createUndoubleClobberPrefixPlugin,
+} from "./markdown-plugins";
 
 const normalizeAnimatedKey = (animated: AnimatedProp | undefined): string => {
   if (animated === true) {
@@ -384,29 +398,54 @@ export const Streamdown: Component<
     } else pendingSource = value;
   });
   onCleanup(cancelFrame);
-  const prepared = createMemo(() =>
-    prepareMarkdown(source(), {
-      isStreaming: props.mode !== "static" && props.parseIncompleteMarkdown,
+  // Tail-bounded repair state for this message: while streaming, only the end
+  // of the message is repaired. It is checked against each input, so an edit,
+  // reset or new remend options repairs the whole message again.
+  let streamRepair: StreamRepairState | null = null;
+  const prepared = createMemo(() => {
+    const value = source();
+    const repair = props.mode !== "static" && !!props.parseIncompleteMarkdown;
+    // Block offsets come from the default parser and must match the repaired
+    // text, so custom parsers and tag preprocessing repair whole.
+    const canRepairTail =
+      repair &&
+      !props.parseMarkdownIntoBlocksFn &&
+      !props.literalTagContent?.length &&
+      !Object.keys(props.allowedTags ?? {}).length;
+    if (canRepairTail) {
+      streamRepair = repairStream(streamRepair, value, props.remend);
+      return streamRepair.repaired;
+    }
+    streamRepair = null;
+    return prepareMarkdown(value, {
+      isStreaming: repair,
       remend: props.remend,
       allowedTags: props.allowedTags,
       literalTagContent: props.literalTagContent,
-    }),
-  );
+    });
+  });
   // Definitions are document dependencies: a late definition can change earlier
   // inline nodes. Footnotes similarly require one mdast tree. Do not parse them
   // as isolated blocks with invented caches or duplicated footnote sections.
-  const documentDependent = createMemo(
-    () =>
-      /^ {0,3}\[[^\]]+\]:/m.test(prepared()) ||
-      /\[\^[\w-]{1,200}\]/.test(prepared()),
-  );
+  // The checks rescan only the newly appended text of a streaming message.
+  const documentDependent = createMemo(() => {
+    const value = prepared();
+    return (
+      hasLinkDefinition(value) ||
+      hasFootnoteReference(value) ||
+      hasFootnoteDefinition(value)
+    );
+  });
   const blocks = createMemo(() => {
     if (props.mode === "static") return [prepared()];
     if (documentDependent() && !props.parseMarkdownIntoBlocksFn)
       return [prepared()];
-    return (props.parseMarkdownIntoBlocksFn ?? parseMarkdownIntoBlocks)(
+    const parsed = (props.parseMarkdownIntoBlocksFn ?? parseMarkdownIntoBlocks)(
       prepared(),
     );
+    if (streamRepair?.repaired === prepared())
+      advanceStableLength(streamRepair, parsed);
+    return parsed;
   });
   const incompleteBlocks = createMemo(() =>
     blocks().map(
@@ -425,6 +464,15 @@ export const Streamdown: Component<
       return start;
     });
   });
+  // Raw HTML ids are clobbered per block; share them document-wide so links
+  // in one streaming block still reach targets declared in another. Key by
+  // value so an unchanged id set keeps the same plugin (and cached processor).
+  const rawHtmlIdsKey = createMemo(() =>
+    JSON.stringify([...collectRawHtmlIds(prepared())]),
+  );
+  const undoubleClobberPrefix = createMemo(() =>
+    createUndoubleClobberPrefixPlugin(new Set(JSON.parse(rawHtmlIdsKey()))),
+  );
   const options = createMemo<ParseOptions>(() => ({
     streamdownDefaults: true,
     isStreaming: false,
@@ -442,6 +490,7 @@ export const Streamdown: Component<
     allowedTags: props.allowedTags,
     literalTagContent: props.literalTagContent,
     disableAutolinkProtocols: props.disableAutolinkProtocols,
+    undoubleClobberPrefix: undoubleClobberPrefix(),
   }));
   // Builtin, explicit, inlineCode and fallback precedence belongs to HastRoot.
   // Keep its explicit map unchanged: proxying every absent tag would override

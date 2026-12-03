@@ -538,7 +538,7 @@ describe("renderer fidelity regressions", () => {
     expect(fallback).toEqual(["github-light", "github-dark"]);
   });
 
-  it("shows deferred, loading and expandable initial Mermaid errors even while streaming", async () => {
+  it("keeps loading a partial streaming Mermaid chart, then shows deferred expandable errors once the fence closes", async () => {
     vi.useFakeTimers();
     let intersect!: (entries: { isIntersecting: boolean }[]) => void;
     vi.stubGlobal(
@@ -561,10 +561,11 @@ describe("renderer fidelity regressions", () => {
           reject = fail;
         }),
     );
+    const [streaming, setStreaming] = createSignal(true);
     try {
       const container = mount(() => (
         <Streamdown
-          isAnimating
+          isAnimating={streaming()}
           plugins={{
             mermaid: {
               name: "mermaid",
@@ -574,7 +575,7 @@ describe("renderer fidelity regressions", () => {
             },
           }}
         >
-          {"```mermaid\ninvalid"}
+          {streaming() ? "```mermaid\ninvalid" : "```mermaid\ninvalid\n```"}
         </Streamdown>
       ));
       expect(renderChart).not.toHaveBeenCalled();
@@ -594,6 +595,17 @@ describe("renderer fidelity regressions", () => {
       expect(
         container.querySelector('[role="status"] [aria-hidden="true"]'),
       ).not.toBeNull();
+      // Streamdown 2.8: a partial chart that fails while its fence streams
+      // keeps the loader; the error shows once the fence closes.
+      reject(new Error("invalid syntax"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect(container.querySelector('[role="status"]')?.textContent).toBe(
+        "Loading diagram...",
+      );
+      setStreaming(false);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(renderChart).toHaveBeenCalledTimes(2);
       reject(new Error("invalid syntax"));
       await vi.advanceTimersByTimeAsync(0);
       expect(container.querySelector('[role="status"]')).toBeNull();
@@ -611,18 +623,20 @@ describe("renderer fidelity regressions", () => {
     }
   });
 
-  it("invokes an initial streaming Mermaid error override and retries through loading", async () => {
+  it("invokes a Mermaid error override once a streamed fence closes and retries through loading", async () => {
     vi.stubGlobal("IntersectionObserver", undefined);
     const renderChart = vi
       .fn()
+      .mockRejectedValueOnce(new Error("partial syntax"))
       .mockRejectedValueOnce(new Error("invalid syntax"))
       .mockResolvedValue({
         svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><text>fixed</text></svg>',
       });
     try {
+      const [streaming, setStreaming] = createSignal(true);
       const container = mount(() => (
         <Streamdown
-          isAnimating
+          isAnimating={streaming()}
           mermaid={{
             errorComponent: (p) => (
               <button onClick={p.retry}>
@@ -639,9 +653,13 @@ describe("renderer fidelity regressions", () => {
             },
           }}
         >
-          {"```mermaid\nchart"}
+          {streaming() ? "```mermaid\nchart" : "```mermaid\nchart\n```"}
         </Streamdown>
       ));
+      await vi.waitFor(() => expect(renderChart).toHaveBeenCalledTimes(1));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(container.querySelector("button")).toBeNull();
+      setStreaming(false);
       await vi.waitFor(() =>
         expect(container.querySelector("button")?.textContent).toBe(
           "invalid syntax: chart",
@@ -651,7 +669,7 @@ describe("renderer fidelity regressions", () => {
       await vi.waitFor(() =>
         expect(container.querySelector("svg text")?.textContent).toBe("fixed"),
       );
-      expect(renderChart).toHaveBeenCalledTimes(2);
+      expect(renderChart).toHaveBeenCalledTimes(3);
     } finally {
       vi.unstubAllGlobals();
     }

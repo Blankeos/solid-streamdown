@@ -12,7 +12,11 @@ import { FeatureContext } from "./feature-block";
 
 export type DownloadControlConfig = boolean | { filename: string };
 export type CopyControlConfig =
-  boolean | { onCopy?: () => void; onError?: (error: Error) => void };
+  | boolean
+  | {
+      onCopy?: (() => void) | undefined;
+      onError?: ((error: Error) => void) | undefined;
+    };
 export type CSVSeparator = "," | ";" | "\t" | "auto";
 /** Supported React control subset: code and table copy/download. */
 export type ControlsConfig =
@@ -20,24 +24,30 @@ export type ControlsConfig =
   | {
       code?:
         | boolean
-        | { copy?: CopyControlConfig; download?: DownloadControlConfig };
+        | {
+            copy?: CopyControlConfig | undefined;
+            download?: DownloadControlConfig | undefined;
+          }
+        | undefined;
       table?:
         | boolean
         | {
-            copy?: boolean;
-            download?: DownloadControlConfig;
-            csvSeparator?: CSVSeparator;
-            fullscreen?: boolean;
-          };
+            copy?: boolean | undefined;
+            download?: DownloadControlConfig | undefined;
+            csvSeparator?: CSVSeparator | undefined;
+            fullscreen?: boolean | undefined;
+          }
+        | undefined;
       mermaid?:
         | boolean
         | {
-            copy?: CopyControlConfig;
-            download?: DownloadControlConfig;
-            fullscreen?: boolean;
-            panZoom?: boolean;
-          };
-      image?: boolean | { download?: boolean };
+            copy?: CopyControlConfig | undefined;
+            download?: DownloadControlConfig | undefined;
+            fullscreen?: boolean | undefined;
+            panZoom?: boolean | undefined;
+          }
+        | undefined;
+      image?: boolean | { download?: boolean | undefined } | undefined;
     };
 export interface StreamdownTranslations {
   // Link modal
@@ -124,7 +134,7 @@ export const defaultTranslations: StreamdownTranslations = {
 };
 
 export type IconComponent = Component<
-  JSX.SvgSVGAttributes<SVGSVGElement> & { size?: number }
+  JSX.SvgSVGAttributes<SVGSVGElement> & { size?: number | undefined }
 >;
 export interface IconMap {
   CopyIcon: IconComponent;
@@ -172,8 +182,8 @@ export const defaultIcons: IconMap = {
 export function BlockControls(props: {
   kind: "code" | "table";
   text: () => string;
-  extension?: string;
-  format?: "csv" | "markdown" | "tsv";
+  extension?: string | undefined;
+  format?: "csv" | "markdown" | "tsv" | undefined;
 }) {
   const context = useContext(FeatureContext)!;
   const config = () => {

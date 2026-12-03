@@ -15,3 +15,17 @@ import { code } from "@blankeos/solid-streamdown/code";
 Use `shikiTheme` for a light/dark theme pair. Controls offer copy and download, with filename stems and copy success/error callbacks. Set `controls={false}` to hide actions. Active streaming disables actions. Heights accept pixels as numbers or CSS strings; zero disables the cap. Scroll following should release when the reader scrolls away.
 
 A `pre` override bypasses the built-in feature renderer. Custom fenced-language renderers must be Solid components. Fence metadata is preserved for custom renderers; `startLine=N` and `noLineNumbers` control built-in line presentation. Native hosts reflect canonical sanitized attributes without leaking HAST metadata. Fullscreen and pan/zoom belong to table/diagram controls, not syntax highlighting. See [verification](/streamdown-parity).
+
+## Raw languages
+
+Some fenced blocks are not source code: ASCII art and Unicode box-drawing diagrams, for example, need to be shown verbatim in a font that keeps every character on the same grid. Pass those languages to `codeBlockRawLanguages` to render them as plain monospace text, bypassing syntax highlighting, line numbers and the code controls.
+
+```tsx
+<Streamdown codeBlockRawLanguages={["ascii", "diagram"]}>
+  {markdown()}
+</Streamdown>
+```
+
+The block uses a box-drawing-safe font stack with ligatures disabled, and exposes `data-streamdown="raw-code-block"` for styling. Custom renderers registered through `plugins.renderers` take precedence over raw languages, as does the Mermaid plugin for `mermaid` fences.
+
+Downloaded code files use an extension matched case-insensitively from the fence language (`Python` downloads as `file.py`); unknown languages fall back to `.txt`.
