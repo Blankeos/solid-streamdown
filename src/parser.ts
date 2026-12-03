@@ -1,7 +1,7 @@
 /*
  * Copyright Vercel, Inc.
  * Licensed under the Apache License, Version 2.0 (see LICENSE-STREAMDOWN).
- * Native pipeline and HAST postprocessing adapted from Streamdown 2.7.1.
+ * Native pipeline and HAST postprocessing adapted from Streamdown 2.8.1.
  * JSX conversion and legacy compatibility use Solid's runtime.
  */
 import type { JSX } from "solid-js";
@@ -41,12 +41,17 @@ export type { UrlTransform } from "./safe-url";
 import type { PreprocessOptions } from "./preprocess";
 
 export interface ParseOptions extends PreprocessOptions {
-  /** Opt into Streamdown 2.7 raw → sanitize → harden defaults. Legacy callers remain raw-disabled. */
+  /** Opt into Streamdown raw → sanitize → harden defaults. Legacy callers remain raw-disabled. */
   streamdownDefaults?: boolean;
   /** Core sets this for blocks after preparing the whole document with prepareMarkdown. */
   skipPreprocessing?: boolean;
   skipHtml?: boolean;
   disableAutolinkProtocols?: string[];
+  /**
+   * Document-wide replacement for the default fragment-link plugin, so links
+   * in one streaming block reach raw HTML ids declared in another.
+   */
+  undoubleClobberPrefix?: import("unified").Pluggable;
 
   components?: ComponentOverrides;
   fallbackComponent?: import("./types").StreamdownProps["fallbackComponent"];
@@ -71,7 +76,11 @@ export interface ParseOptions extends PreprocessOptions {
 function createProcessor(options: ParseOptions = {}) {
   const native = options.streamdownDefaults;
   const rehypePlugins = native
-    ? resolveRehypePlugins(options.rehypePlugins, options.allowedTags)
+    ? resolveRehypePlugins(
+        options.rehypePlugins,
+        options.allowedTags,
+        options.undoubleClobberPrefix,
+      )
     : (options.rehypePlugins ?? []);
   const hasRaw = rehypePlugins.some(
     (plugin) => (Array.isArray(plugin) ? plugin[0] : plugin) === rehypeRaw,
@@ -140,6 +149,7 @@ function getCachedProcessor(options: ParseOptions = {}) {
     pluginKey(options.remarkPlugins),
     pluginKey(options.rehypePlugins),
     identity(options.remarkRehypeOptions),
+    identity(options.undoubleClobberPrefix),
     options.allowedTags,
     options.literalTagContent,
     options.disableAutolinkProtocols,

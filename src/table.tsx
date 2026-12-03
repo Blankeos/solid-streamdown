@@ -1,5 +1,5 @@
 /**
- * Adapted from Vercel Streamdown 2.7.1.
+ * Adapted from Vercel Streamdown 2.8.1.
  * Copyright 2023 Vercel, Inc.
  * Licensed under Apache-2.0; see LICENSE-STREAMDOWN and ATTRIBUTION.md.
  */
@@ -102,7 +102,7 @@ export function Dropdown(p: {
       </button>
       <Show when={p.open}>
         <div
-          class={`sd-menu ${cn("absolute top-full right-0 z-20 mt-1 min-w-[120px] overflow-hidden rounded-md border border-border bg-background shadow-lg")}`}
+          class={`sd-menu ${cn("absolute end-0 top-full z-20 mt-1 min-w-[120px] overflow-hidden rounded-md border border-border bg-background shadow-lg")}`}
           role="menu"
           aria-label={p.label}
         >
@@ -110,7 +110,7 @@ export function Dropdown(p: {
             {(item) => (
               <button
                 class={cn(
-                  "w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted/40",
+                  "w-full px-3 py-2 text-start text-sm transition-colors hover:bg-muted/40",
                 )}
                 role="menuitem"
                 type="button"
@@ -336,6 +336,7 @@ export function Table(
     "children",
   ]);
   const [full, setFull] = createSignal(false);
+  let trigger: HTMLButtonElement | undefined;
   let table!: HTMLTableElement;
   let home!: HTMLDivElement;
   // Move the actual owned node, not a serialized copy. Solid's owner and all
@@ -356,6 +357,7 @@ export function Table(
           </Show>
           <Show when={p.showFullscreen !== false}>
             <button
+              ref={trigger}
               type="button"
               title={t("viewFullscreen")}
               aria-label={t("viewFullscreen")}
@@ -391,6 +393,7 @@ export function Table(
         open={full()}
         onClose={() => setFull(false)}
         kind="table-fullscreen"
+        trigger={() => trigger}
       >
         <div data-streamdown="table-wrapper" class="sd-fullscreen-content">
           <div class="sd-controls">

@@ -1,6 +1,6 @@
 ---
 name: solid-streamdown-maintain
-description: Maintain the native Solid Streamdown fork against React Streamdown 2.7.1; load for API, security, plugins, rendering, docs or upstream updates.
+description: Maintain the native Solid Streamdown fork against React Streamdown 2.8.1; load for API, security, plugins, rendering, docs or upstream updates.
 ---
 
 # Maintain Solid Streamdown
@@ -10,7 +10,7 @@ description: Maintain the native Solid Streamdown fork against React Streamdown 
 - Maintained fork: https://github.com/Blankeos/solid-streamdown
 - Current local checkout: `/Users/carlo/.herdr/experiments/solid-streamdown` (outside the usual solid-kun sibling projects).
 - Original Solid upstream: https://github.com/vherbruck/solid-streamdown
-- React reference: https://github.com/vercel/streamdown, **streamdown 2.7.1**, reference commit `4e8cf96`.
+- React reference: https://github.com/vercel/streamdown, **streamdown 2.8.1**, reference commit `9e8fb51` (plugin packages `@streamdown/{cjk,code,math,mermaid}` 1.0.5/2.0.1/1.0.4/1.0.4, `remend` 1.5.1 as an npm dependency).
 - Source contracts: `packages/streamdown`, upstream plugin packages, and `apps/website/content/docs` at the pinned revision. Live https://streamdown.ai/docs/getting-started may advance.
 - The upstream PR branch uses `solid-streamdown`; the independently published fork uses `@blankeos/solid-streamdown` on `main`. Keep package metadata, docs imports and consumer fixtures aligned with the active branch. Document standard registry installation; do not claim a release was actually published without verifying it.
 
@@ -18,11 +18,13 @@ Read root `CLAUDE.md`, `docs/streamdown-parity.md`, `docs/legacy.mdx`, and the s
 
 ## Contract
 
-Aim for 1:1 native Solid API/behavior compatibility with the exact target, not a React wrapper. Solid `Component`/`JSX`, reactive props, refs and portal ownership necessarily differ. Remaining gaps are implementation work, not permanent Solid limitations. The full functional surface is implemented with mapped fixtures; do not declare exhaustive performance/security parity based only on export names or passing counts. Verified baseline (2.7.1): 217 unit tests across 17 files (+1 opt-in bench skipped), 31/31 Chromium tests (`long-reveal.spec.ts` ages characters by rendered frames, not wall-clock, so main-thread stalls on loaded/CI machines do not flake it), 1 separate hydration test, built-package consumer types and Node SSR. Record fresh results after every update; historical counts are not current evidence.
+Aim for 1:1 native Solid API/behavior compatibility with the exact target, not a React wrapper. Solid `Component`/`JSX`, reactive props, refs and portal ownership necessarily differ. Remaining gaps are implementation work, not permanent Solid limitations. The full functional surface is implemented with mapped fixtures; do not declare exhaustive performance/security parity based only on export names or passing counts. Verified baseline (2.8.1): 523 unit tests across 22 files (+1 opt-in bench skipped), 34/34 Chromium tests (`long-reveal.spec.ts` ages characters by rendered frames, not wall-clock, so main-thread stalls on loaded/CI machines do not flake it), 1 separate hydration test, built-package consumer types (including an `exactOptionalPropertyTypes` check) and Node SSR. Record fresh results after every update; historical counts are not current evidence.
 
 Preserve legacy content/stream precedence, repair-while-active defaults, caret default, stream accessors and URL callback shape. Keep direct Streamdown defaults distinct. Native provider imports on `main` are `@blankeos/solid-streamdown/{code,math,cjk,mermaid}` (unscoped on the upstream PR branch); component-valued contracts must be Solid. Do not add React runtime peers to compensate for an unfinished port.
 
-Native whitespace deliberately deviates from pinned React 2.7.1's glued whitespace DOM for correctness, not because Solid cannot match it. Keep trailing whitespace out of visible `data-sd-animate` spans: render it in inline `data-sd-animate-space` hosts sharing the preceding glyph's delay, duration and easing without new timeline slots. Preserve custom transform glyph hosts, inherit the parent's `white-space` semantics on both hosts, and retain timed opacity on spaces so ancestor link underlines cannot paint before reveal. Do not restore glued/pre-wrap whitespace to transform boxes just to match upstream DOM.
+Native whitespace deliberately deviates from pinned React 2.8.1's glued whitespace DOM for correctness, not because Solid cannot match it. Keep trailing whitespace out of visible `data-sd-animate` spans: render it in inline `data-sd-animate-space` hosts sharing the preceding glyph's delay, duration and easing without new timeline slots. Preserve custom transform glyph hosts, inherit the parent's `white-space` semantics on both hosts, and retain timed opacity on spaces so ancestor link underlines cannot paint before reveal. Do not restore glued/pre-wrap whitespace to transform boxes just to match upstream DOM.
+
+The processor cache keys plugins and their options by identity rather than upstream 2.8's value serialization (functions by id, RegExp/Map/Set by contents). Isolation matches upstream; a new option wrapper builds a new processor instead of reusing one. Solid bodies run once, so wrappers are rarely recreated. Keep identity keys unless a measured cache-miss cost justifies value serialization.
 
 Consumer-imposed inline-block char hosts can interrupt kerning and permit midword wrapping; this is not a universal shaping/layout fix. Inline fade controls verify native shaping within the existing geometry tolerance. Plain-text append retains real `Animation` objects in the whitespace fixture; link-content rewrites may still remount hosts and are outside that retention evidence.
 

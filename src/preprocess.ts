@@ -1,7 +1,7 @@
 /*
  * Copyright Vercel, Inc.
  * Licensed under the Apache License, Version 2.0 (see LICENSE-STREAMDOWN).
- * Ported from Streamdown 2.7.1 (https://github.com/vercel/streamdown).
+ * Ported from Streamdown 2.8.1 (https://github.com/vercel/streamdown).
  */
 import remend, { type RemendOptions } from "remend";
 import { preprocessCustomTags } from "./preprocess-custom-tags";
@@ -64,14 +64,16 @@ export function prepareMarkdown(
   const repaired = options.isStreaming
     ? remend(content, options.remend)
     : content;
-  return outsideFences(repaired, (prose) => {
-    let result = options.literalTagContent?.length
-      ? preprocessLiteralTagContent(prose, options.literalTagContent)
-      : prose;
-    if (options.allowedTags)
-      result = preprocessCustomTags(result, Object.keys(options.allowedTags));
-    return options.normalizeHtmlIndentation
-      ? normalizeHtmlIndentation(result)
-      : result;
-  });
+  let result = options.literalTagContent?.length
+    ? outsideFences(repaired, (prose) =>
+        preprocessLiteralTagContent(prose, options.literalTagContent!),
+      )
+    : repaired;
+  // Custom-tag preparation sees the whole document: it pairs tags across
+  // fenced code and leaves fences (and tags inside them) untouched itself.
+  if (options.allowedTags)
+    result = preprocessCustomTags(result, Object.keys(options.allowedTags));
+  return options.normalizeHtmlIndentation
+    ? outsideFences(result, normalizeHtmlIndentation)
+    : result;
 }

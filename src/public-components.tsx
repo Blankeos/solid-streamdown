@@ -18,10 +18,10 @@ import { control, useFeatures, useCn, type HostProps } from "./ui-utils";
 const FenceContext = createContext(false);
 const classes = {
   ol: [
-    "list-inside list-decimal whitespace-normal [li_&]:pl-6",
+    "list-inside list-decimal whitespace-normal [li_&]:ps-6",
     "ordered-list",
   ],
-  ul: ["list-inside list-disc whitespace-normal [li_&]:pl-6", "unordered-list"],
+  ul: ["list-inside list-disc whitespace-normal [li_&]:ps-6", "unordered-list"],
   li: ["py-1 [&>p]:inline", "list-item"],
   hr: ["my-6 border-border", "horizontal-rule"],
   strong: ["font-semibold", "strong"],
@@ -34,10 +34,10 @@ const classes = {
   thead: ["bg-muted/50", "table-header"],
   tbody: ["divide-y divide-border", "table-body"],
   tr: ["border-b border-border", "table-row"],
-  th: ["px-4 py-2 text-left font-semibold", "table-header-cell"],
+  th: ["px-4 py-2 text-start font-semibold", "table-header-cell"],
   td: ["px-4 py-2", "table-cell"],
   blockquote: [
-    "my-4 border-l-4 border-border pl-4 text-muted-foreground",
+    "my-4 border-s-4 border-border ps-4 text-muted-foreground",
     "blockquote",
   ],
   sup: ["text-xs", "superscript"],

@@ -4,21 +4,21 @@ import type { Element, Node, Root, Text } from "hast";
 
 export interface AnimateOptions {
   /** Keyframes suffix after `sd-` (built-in: fadeIn, blurIn, slideUp; any custom string allowed). */
-  animation?: string;
+  animation?: string | undefined;
   /** Per-word animation duration in ms. @default 150 */
-  duration?: number;
+  duration?: number | undefined;
   /** CSS easing for the animation. @default "ease" */
-  easing?: string;
+  easing?: string | undefined;
   /** Split granularity. @default "word" */
-  sep?: "word" | "char";
+  sep?: "word" | "char" | undefined;
   /** Stagger delay between units in ms. @default 40 */
-  stagger?: number;
+  stagger?: number | undefined;
   /**
    * Soft cap (ms) on how far ahead of wall-clock words may be scheduled.
    * Larger values favour longer cascades; smaller keeps fast streams caught up.
    * @default 320
    */
-  maxBacklogMs?: number;
+  maxBacklogMs?: number | undefined;
 }
 
 export interface AnimatePlugin {
@@ -82,8 +82,8 @@ export interface AnimateTimeline {
 }
 
 export interface CreateAnimateTimelineOptions {
-  maxBacklogMs?: number;
-  now?: () => number;
+  maxBacklogMs?: number | undefined;
+  now?: (() => number) | undefined;
 }
 
 const defaultNow = (): number =>

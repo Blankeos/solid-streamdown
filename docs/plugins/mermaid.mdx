@@ -5,9 +5,30 @@ description: Client-side diagrams and safe async completion.
 
 ```tsx
 import { createMermaidPlugin } from "@blankeos/solid-streamdown/mermaid";
-const mermaid = createMermaidPlugin({ config: { theme: "default" } });
+
+// Override the theme and font explicitly
+const mermaid = createMermaidPlugin({
+  config: {
+    theme: "dark",
+    fontFamily: "monospace",
+  },
+});
+
+// Use Mermaid's native theme and font defaults
+const nativeMermaid = createMermaidPlugin({
+  useMermaidDefaults: true,
+});
 ```
 
-Mermaid fences render source on the server. In the browser, offscreen diagrams use a deferred placeholder and active renders show a loading state. Diagram rendering starts in the browser; stale async completions must be ignored after updates or disposal. Already-started upstream rendering work may continue.
+The Mermaid plugin uses these defaults: `startOnLoad: false`, `theme: "default"` (default plugin theme), `securityLevel: "strict"`, `fontFamily: "monospace"` and `suppressErrorRendering: true`. By default, the plugin provides its own theme and font settings for backward compatibility. To use Mermaid's native theme and font defaults instead, enable the `useMermaidDefaults` option when creating the plugin. When `useMermaidDefaults` is enabled, the plugin does not specify `theme` or `fontFamily`. You can still provide either property through `config` or the configuration passed to `getMermaid()`.
 
-Returned SVG is sanitized with DOMPurify. Configuration and custom providers remain trusted extensions; do not turn off security for untrusted diagrams. `mermaid.errorComponent` receives `chart`, `error` and `retry` and must be a Solid component. Trusted provider interaction bindings run only after sanitation, and binding resources are disposed on replacement. Native controls support fullscreen, pan/zoom and SVG/PNG/MMD exports. Rendering serializes layouts, coalesces pending source and can defer offscreen work; failures preserve the last successful diagram. Mapped scheduling and UI fixtures appear in [verification](/streamdown-parity).
+Mermaid fences render source on the server. In the browser, offscreen diagrams use a deferred placeholder and active renders show a loading state. While a Mermaid fence is still streaming, a partial chart that fails to parse keeps the loading state instead of showing an error; the error shows once the fence closes and the final chart fails, even when its text is unchanged. Diagram rendering starts in the browser; stale async completions must be ignored after updates or disposal. Already-started upstream rendering work may continue.
+
+Returned SVG is sanitized with DOMPurify. Configuration and custom providers remain trusted extensions; do not turn off security for untrusted diagrams. `mermaid.errorComponent` must be a Solid component and receives:
+
+- **error** (`string`) - The error message from Mermaid
+- **chart** (`string`) - The original Mermaid diagram code
+- **retry** (`() => void`) - Function to retry rendering the diagram
+- **cause** (`unknown`, optional) - The original value thrown by Mermaid. Its shape depends on the parser: Jison errors expose a `hash` (token, line, expected tokens), while Langium errors do not, so check the shape before reading properties.
+
+Trusted provider interaction bindings run only after sanitation, and binding resources are disposed on replacement. Native controls support fullscreen, pan/zoom and SVG/PNG/MMD exports; the fullscreen dialog repeats the download and copy controls (including `controls.mermaid.copy` callbacks), moves focus inside, keeps Tab within it, closes on Escape from any focused control and returns focus to the fullscreen button. With `controls.mermaid.panZoom: false`, a plain mouse wheel scrolls the page past the diagram; Ctrl + wheel and trackpad pinch still zoom. Rendering serializes layouts, coalesces pending source and can defer offscreen work; failures preserve the last successful diagram, and an unchanged chart keeps its rendered SVG while later content streams in. Mapped scheduling and UI fixtures appear in [verification](/streamdown-parity).

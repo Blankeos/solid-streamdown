@@ -260,7 +260,7 @@
 .sd-overlay-close {
   position: absolute;
   top: 12px;
-  right: 16px;
+  inset-inline-end: 16px;
 }
 .sd-fullscreen-content {
   width: 100%;
@@ -306,7 +306,7 @@
 }
 .sd-image > button {
   position: absolute;
-  right: 8px;
+  inset-inline-end: 8px;
   bottom: 8px;
   border-radius: 6px;
   background: Canvas;
@@ -541,7 +541,7 @@
 .sd-link-modal .sd-link-close {
   position: absolute;
   top: 1rem;
-  right: 1rem;
+  inset-inline-end: 1rem;
   padding: 0.25rem;
   border: 0;
   margin: 0;

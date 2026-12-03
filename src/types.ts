@@ -1,7 +1,7 @@
 /*
  * Copyright Vercel, Inc.
  * Licensed under the Apache License, Version 2.0 (see LICENSE-STREAMDOWN).
- * Native public contracts adapted from Streamdown 2.7.1; component types use Solid.
+ * Native public contracts adapted from Streamdown 2.8.1; component types use Solid.
  */
 import type { Element, Parents } from "hast";
 import type {
@@ -32,25 +32,27 @@ export type AllowElement = (
 export type Components = {
   [K in keyof JSX.IntrinsicElements]?:
     | Component<JSX.IntrinsicElements[K] & ExtraProps>
-    | keyof JSX.IntrinsicElements;
+    | keyof JSX.IntrinsicElements
+    | undefined;
 } & {
-  inlineCode?: Component<JSX.IntrinsicElements["code"] & ExtraProps>;
+  inlineCode?:
+    Component<JSX.IntrinsicElements["code"] & ExtraProps> | undefined;
   [key: string]: Component<any> | keyof JSX.IntrinsicElements | undefined;
 };
 export type ComponentOverrides = Components;
 export type AllowedTags = Record<string, string[]>;
 export type Options = {
-  allowElement?: AllowElement;
-  allowedElements?: readonly string[];
-  children?: string;
-  components?: Components;
-  disallowedElements?: readonly string[];
-  rehypePlugins?: PluggableList;
-  remarkPlugins?: PluggableList;
-  remarkRehypeOptions?: Readonly<RemarkRehypeOptions>;
-  skipHtml?: boolean;
-  unwrapDisallowed?: boolean;
-  urlTransform?: StreamdownUrlTransform;
+  allowElement?: AllowElement | undefined;
+  allowedElements?: readonly string[] | undefined;
+  children?: string | undefined;
+  components?: Components | undefined;
+  disallowedElements?: readonly string[] | undefined;
+  rehypePlugins?: PluggableList | undefined;
+  remarkPlugins?: PluggableList | undefined;
+  remarkRehypeOptions?: Readonly<RemarkRehypeOptions> | undefined;
+  skipHtml?: boolean | undefined;
+  unwrapDisallowed?: boolean | undefined;
+  urlTransform?: StreamdownUrlTransform | undefined;
 };
 export type BlockProps = Options & {
   content: string;
@@ -58,8 +60,8 @@ export type BlockProps = Options & {
   shouldNormalizeHtmlIndentation: boolean;
   index: number;
   isIncomplete: boolean;
-  dir?: "ltr" | "rtl";
-  animatePlugin?: import("./animate-plugin").AnimatePlugin | null;
+  dir?: "ltr" | "rtl" | undefined;
+  animatePlugin?: import("./animate-plugin").AnimatePlugin | null | undefined;
 };
 export type PortalTarget = HTMLElement | (() => HTMLElement | null) | null;
 export interface LinkSafetyModalProps {
@@ -70,13 +72,13 @@ export interface LinkSafetyModalProps {
 }
 export interface LinkSafetyConfig {
   enabled: boolean;
-  onLinkCheck?: (url: string) => Promise<boolean> | boolean;
-  renderModal?: (props: LinkSafetyModalProps) => JSX.Element;
+  onLinkCheck?: ((url: string) => Promise<boolean> | boolean) | undefined;
+  renderModal?: ((props: LinkSafetyModalProps) => JSX.Element) | undefined;
 }
 
 export interface MarkdownStreamOptions {
   /** Initial content before streaming begins */
-  initialContent?: string;
+  initialContent?: string | undefined;
 }
 
 export interface MarkdownStream {
@@ -100,21 +102,21 @@ export type AnimatedProp = boolean | AnimateOptions;
 
 export interface StreamMarkdownProps {
   /** Static markdown content */
-  content?: string;
+  content?: string | undefined;
   /** Streaming markdown source */
-  stream?: MarkdownStream;
+  stream?: MarkdownStream | undefined;
   /** Custom component overrides for rendered elements */
-  components?: ComponentOverrides;
+  components?: ComponentOverrides | undefined;
   /** CSS class applied to the wrapper element */
-  class?: string;
+  class?: string | undefined;
   /** Show caret animation while streaming (default: true) */
-  showCaret?: boolean;
+  showCaret?: boolean | undefined;
   /** Rendering mode (default: "streaming"). Static disables repair/animation/callbacks. */
-  mode?: StreamdownMode;
+  mode?: StreamdownMode | undefined;
   /** Explicit animating flag. Overrides `stream.isStreaming()` when set. */
-  isAnimating?: boolean;
+  isAnimating?: boolean | undefined;
   /** Opt-in streaming word animation (default: false). */
-  animated?: AnimatedProp;
+  animated?: AnimatedProp | undefined;
   /**
    * Enable remend repair for incomplete markdown.
    * Native parity: `true` repairs whenever `mode` is `"streaming"` (default
@@ -124,22 +126,22 @@ export interface StreamMarkdownProps {
    * strings stay raw by default while explicit `true` keeps a upstream-parity
    * repaired final. Consumers can pass `true` for consistent history rendering.
    */
-  parseIncompleteMarkdown?: boolean;
+  parseIncompleteMarkdown?: boolean | undefined;
   /** Called when animating transitions false → true (suppressed in static mode). */
-  onAnimationStart?: () => void;
+  onAnimationStart?: (() => void) | undefined;
   /** Called when animating transitions true → false (suppressed in static mode). */
-  onAnimationEnd?: () => void;
+  onAnimationEnd?: (() => void) | undefined;
   /** Extra remark plugins, applied after GFM */
-  remarkPlugins?: PluggableList;
+  remarkPlugins?: PluggableList | undefined;
   /** Extra rehype plugins, applied after the mdast-to-hast step */
-  rehypePlugins?: PluggableList;
+  rehypePlugins?: PluggableList | undefined;
   /** Overrides for the mdast-to-hast conversion */
-  remarkRehypeOptions?: Readonly<RemarkRehypeOptions>;
+  remarkRehypeOptions?: Readonly<RemarkRehypeOptions> | undefined;
   /** Custom URL policy; defaults to rejecting unsafe schemes */
-  urlTransform?: LegacyUrlTransform;
+  urlTransform?: LegacyUrlTransform | undefined;
 }
 
-/** Streamdown 2.7 core interface, with native Solid component overrides. */
+/** Streamdown core interface, with native Solid component overrides. */
 /** `data-*` and `aria-*` attributes are set on the root element. */
 export type StreamdownRootAttributes = {
   [dataAttribute: `data-${string}`]:
@@ -152,39 +154,47 @@ export interface StreamdownProps extends Omit<
   StreamMarkdownProps,
   "content" | "stream" | "showCaret" | "urlTransform"
 > {
-  children?: string;
-  BlockComponent?: Component<BlockProps>;
-  parseMarkdownIntoBlocksFn?: (markdown: string) => string[];
-  normalizeHtmlIndentation?: boolean;
-  allowedTags?: AllowedTags;
-  literalTagContent?: string[];
-  disableAutolinkProtocols?: string[];
-  fallbackComponent?: Component<Record<string, unknown> & ExtraProps>;
-  remend?: import("remend").RemendOptions;
-  skipHtml?: boolean;
-  linkSafety?: LinkSafetyConfig;
-  portal?: PortalTarget;
-  prefix?: string;
-  className?: string;
-  plugins?: import("./plugin-types").PluginConfig;
-  shikiTheme?: [
-    import("./plugin-types").ThemeInput,
-    import("./plugin-types").ThemeInput,
-  ];
-  caret?: "block" | "circle";
-  dir?: "ltr" | "rtl" | "auto";
-  controls?: ControlsConfig;
-  translations?: Partial<StreamdownTranslations>;
-  icons?: Partial<IconMap>;
-  codeBlockMaxHeight?: number | string;
-  tableMaxHeight?: number | string;
-  urlTransform?: StreamdownUrlTransform;
-  allowedElements?: readonly string[];
-  disallowedElements?: readonly string[];
-  allowElement?: AllowElement;
-  unwrapDisallowed?: boolean;
-  mermaid?: MermaidOptions;
-  lineNumbers?: boolean;
+  children?: string | undefined;
+  BlockComponent?: Component<BlockProps> | undefined;
+  parseMarkdownIntoBlocksFn?: ((markdown: string) => string[]) | undefined;
+  normalizeHtmlIndentation?: boolean | undefined;
+  allowedTags?: AllowedTags | undefined;
+  literalTagContent?: string[] | undefined;
+  disableAutolinkProtocols?: string[] | undefined;
+  fallbackComponent?:
+    Component<Record<string, unknown> & ExtraProps> | undefined;
+  remend?: import("remend").RemendOptions | undefined;
+  skipHtml?: boolean | undefined;
+  linkSafety?: LinkSafetyConfig | undefined;
+  portal?: PortalTarget | undefined;
+  prefix?: string | undefined;
+  className?: string | undefined;
+  plugins?: import("./plugin-types").PluginConfig | undefined;
+  shikiTheme?:
+    | [import("./plugin-types").ThemeInput, import("./plugin-types").ThemeInput]
+    | undefined;
+  caret?: "block" | "circle" | undefined;
+  dir?: "ltr" | "rtl" | "auto" | undefined;
+  controls?: ControlsConfig | undefined;
+  translations?: Partial<StreamdownTranslations> | undefined;
+  icons?: Partial<IconMap> | undefined;
+  codeBlockMaxHeight?: number | string | undefined;
+  tableMaxHeight?: number | string | undefined;
+  urlTransform?: StreamdownUrlTransform | undefined;
+  allowedElements?: readonly string[] | undefined;
+  disallowedElements?: readonly string[] | undefined;
+  allowElement?: AllowElement | undefined;
+  unwrapDisallowed?: boolean | undefined;
+  mermaid?: MermaidOptions | undefined;
+  lineNumbers?: boolean | undefined;
+  /**
+   * Code fence languages rendered verbatim as plain monospace text, without
+   * syntax highlighting, line numbers or controls. Useful for ASCII / Unicode
+   * box-drawing diagrams where column alignment matters.
+   * Custom renderers and the Mermaid plugin take precedence for matching languages.
+   * @default []
+   */
+  codeBlockRawLanguages?: string[] | undefined;
 }
 
 export type StreamdownUrlTransform = (
@@ -193,12 +203,14 @@ export type StreamdownUrlTransform = (
   node: Readonly<Element>,
 ) => string | null | undefined;
 export interface MermaidErrorComponentProps {
+  /** Original value thrown by Mermaid (e.g. a Jison error with `hash`). */
+  cause?: unknown;
   chart: string;
   error: string;
   retry: () => void;
 }
 
 export interface MermaidOptions {
-  config?: import("./plugin-types").MermaidConfig;
-  errorComponent?: Component<MermaidErrorComponentProps>;
+  config?: import("./plugin-types").MermaidConfig | undefined;
+  errorComponent?: Component<MermaidErrorComponentProps> | undefined;
 }

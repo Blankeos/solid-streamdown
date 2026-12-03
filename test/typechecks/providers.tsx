@@ -2,12 +2,16 @@ import {
   CodeBlock,
   CodeBlockCopyButton,
   CodeBlockDownloadButton,
+  type MermaidErrorComponentProps,
   type PluginConfig,
 } from "@blankeos/solid-streamdown";
 import { code, createCodePlugin } from "@blankeos/solid-streamdown/code";
 import { math, createMathPlugin } from "@blankeos/solid-streamdown/math";
 import { cjk } from "@blankeos/solid-streamdown/cjk";
-import { mermaid } from "@blankeos/solid-streamdown/mermaid";
+import {
+  createMermaidPlugin,
+  mermaid,
+} from "@blankeos/solid-streamdown/mermaid";
 import { code as upstreamCode } from "@streamdown/code";
 import { math as upstreamMath } from "@streamdown/math";
 import { cjk as upstreamCjk } from "@streamdown/cjk";
@@ -24,6 +28,13 @@ const plugins: PluginConfig[] = [
 void plugins;
 void createCodePlugin({ themes: ["github-light", "github-dark"] });
 void createMathPlugin({ singleDollarTextMath: false, errorColor: "red" });
+void createMermaidPlugin({ useMermaidDefaults: true });
+const MermaidError = (props: MermaidErrorComponentProps) => (
+  <button onClick={props.retry} data-cause={String(props.cause ?? "")}>
+    {props.error}
+  </button>
+);
+void MermaidError;
 const ui = (
   <CodeBlock
     code="const x=1;\n"

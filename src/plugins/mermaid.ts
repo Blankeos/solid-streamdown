@@ -1,5 +1,5 @@
 /**
- * Adapted from Vercel Streamdown 2.7.1.
+ * Adapted from Vercel Streamdown 2.8.1.
  * Copyright 2023 Vercel, Inc.
  * Licensed under Apache-2.0; see LICENSE-STREAMDOWN and ATTRIBUTION.md.
  */
@@ -38,16 +38,13 @@ export interface MermaidPluginOptions {
   /**
    * Default Mermaid configuration
    */
-  config?: MermaidConfig;
-}
+  config?: MermaidConfig | undefined;
 
-const defaultConfig: MermaidConfig = {
-  startOnLoad: false,
-  theme: "default",
-  securityLevel: "strict",
-  fontFamily: "monospace",
-  suppressErrorRendering: true,
-};
+  /**
+   * Use Mermaid's native theme and font defaults
+   */
+  useMermaidDefaults?: boolean | undefined;
+}
 
 /**
  * Create a Mermaid plugin with optional configuration
@@ -55,6 +52,17 @@ const defaultConfig: MermaidConfig = {
 export function createMermaidPlugin(
   options: MermaidPluginOptions = {},
 ): DiagramPlugin {
+  const defaultConfig: MermaidConfig = {
+    startOnLoad: false,
+    securityLevel: "strict",
+    suppressErrorRendering: true,
+    ...(options.useMermaidDefaults
+      ? {}
+      : {
+          theme: "default",
+          fontFamily: "monospace",
+        }),
+  };
   let initialized = false;
   let currentConfig: MermaidConfig = { ...defaultConfig, ...options.config };
 
