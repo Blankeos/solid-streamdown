@@ -506,10 +506,16 @@ const StreamdownWithDefaults = (
   let animationPlugins: AnimatePlugin[] = [];
   let previousSource: string | null = null;
   let wasActive = false;
+  // After streaming stops, keep the animation markup until the browser's own
+  // finite `sd-*` animations finish, so the last words fade in instead of
+  // popping. A fixed grace period would cut off staggered words.
+  const [retained, setRetained] = createSignal(false);
+  const drainable = () => !!key() && props.mode !== "static";
+  const animating = () => drainable() && (active() || retained());
   const animation = createMemo(() => {
     const value = key();
     const content = source();
-    const enabled = active() && !!value;
+    const enabled = animating();
     const isAppend =
       previousSource !== null && content.startsWith(previousSource);
     const reset =
@@ -527,7 +533,7 @@ const StreamdownWithDefaults = (
     }
     // One shared source-identity history survives splitting/merging boundaries.
     // Each block schedules against the same committed wall-clock horizon.
-    if (!active() || !value || !timeline) return null;
+    if (!enabled || !timeline) return null;
     return { timeline, options: getPluginOptions(props.animated) };
   });
   const animateFor = () => {
@@ -546,6 +552,40 @@ const StreamdownWithDefaults = (
   createEffect(() => {
     pass();
     animation()?.timeline.commitPass();
+  });
+  let drain = 0;
+  onCleanup(() => drain++);
+  createEffect(() => {
+    const enabled = drainable();
+    const streaming = active();
+    // New content or settings can replace the DOM animations being drained.
+    pass();
+    const token = ++drain;
+    if (!enabled || streaming) {
+      setRetained(enabled && streaming);
+      return;
+    }
+    const pending = (
+      container?.getAnimations?.({ subtree: true }) ?? []
+    ).filter(
+      (animation) =>
+        "animationName" in animation &&
+        String(animation.animationName).startsWith("sd-") &&
+        animation.playState !== "finished" &&
+        animation.playState !== "idle" &&
+        Number.isFinite(animation.effect?.getComputedTiming().endTime),
+    );
+    if (pending.length === 0) {
+      setRetained(false);
+      return;
+    }
+    // allSettled: a cancelled animation rejects `finished`, which still ends
+    // the drain without an unhandled rejection.
+    void Promise.allSettled(pending.map((animation) => animation.finished)).then(
+      () => {
+        if (token === drain) setRetained(false);
+      },
+    );
   });
   let previous: boolean | null = null;
   createEffect(() => {
