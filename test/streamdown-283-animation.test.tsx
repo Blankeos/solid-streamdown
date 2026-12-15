@@ -449,3 +449,69 @@ describe("2.8.2 fenced code animates as one unit (#619)", () => {
     expect(code?.parentElement).toBe(wrapper);
   });
 });
+
+// Streamdown 2.8.2 reference: animation-lifetime.test.tsx (#619).
+describe("2.8.2 animation lifetime (#619)", () => {
+  const frame = () => new Promise((resolve) => setTimeout(resolve, 40));
+  const read = (container: Element) =>
+    Array.from(container.querySelectorAll<HTMLElement>("[data-sd-animate]"));
+
+  it("preserves pending and active fades across fast updates, then settles them", async () => {
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const [text, setText] = createSignal("One two three");
+    const container = mount(() => (
+      <Streamdown animated={{ duration: 250, stagger: 100 }} isAnimating>
+        {text()}
+      </Streamdown>
+    ));
+    await flush();
+    const words = read(container);
+    const styles = words.map((word) => word.getAttribute("style"));
+    expect(words).toHaveLength(3);
+
+    now += 50;
+    setText("One two three four");
+    await frame();
+    const updated = read(container);
+    for (const [index, word] of words.entries()) {
+      expect(updated[index]).toBe(word);
+      expect(word.getAttribute("style")).toBe(styles[index]);
+    }
+
+    now += 50;
+    setText("One two three four five");
+    await frame();
+    for (const [index, word] of words.entries())
+      expect(word.getAttribute("style")).toBe(styles[index]);
+
+    now = 1600;
+    setText("One two three four five six");
+    await frame();
+    for (const word of words)
+      expect(word.style.getPropertyValue("--sd-duration")).toBe("0ms");
+    const last = read(container).at(-1);
+    expect(last?.textContent?.trim()).toBe("six");
+    expect(last?.style.getPropertyValue("--sd-duration")).toBe("250ms");
+  });
+
+  it("keeps a partial word's fade while tokens extend that word", async () => {
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const [text, setText] = createSignal("Hel");
+    const container = mount(() => (
+      <Streamdown animated={{ duration: 250 }} isAnimating>
+        {text()}
+      </Streamdown>
+    ));
+    await flush();
+    const word = container.querySelector<HTMLElement>("[data-sd-animate]");
+    const style = word?.getAttribute("style");
+    now += 50;
+    setText("Hello");
+    await frame();
+    expect(container.querySelector("[data-sd-animate]")).toBe(word);
+    expect(word?.textContent).toBe("Hello");
+    expect(word?.getAttribute("style")).toBe(style);
+  });
+});
