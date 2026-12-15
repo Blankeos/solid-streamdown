@@ -7,6 +7,8 @@ Solid components execute once; reactive computations update DOM through signals 
 
 Streaming `Streamdown` uses stable per-index block owners and content-keyed parsing memos. Appending to the final block need not re-run consumer parsing plugins or replace earlier unchanged hosts. Animation transforms operate on a cloned parsed tree, preserving the cached base tree. `parseMarkdownIntoBlocksFn` and `BlockComponent` customize segmentation and rendering.
 
+Every prop applies when the Markdown does not change: plugins, `allowedTags`, `urlTransform`, element filters, `remarkRehypeOptions`, `mermaid`, `controls`, `icons`, `portal`, `caret`, `remend`, `BlockComponent` and `parseMarkdownIntoBlocksFn` are read reactively in both static and streaming modes. Processors are cached by plugin identity, so keep plugin functions and option objects stable to reuse them.
+
 Repair/preparation and block segmentation still observe the accumulated document. Link definitions and footnotes trigger a document-wide semantic parse with the default splitter so late definitions update earlier references correctly. Custom splitters must preserve those dependencies themselves. Static mode uses a single document render and ignores custom splitting/block hooks. Legacy `StreamMarkdown` retains whole-document parsing.
 
 These implementation choices are covered by `block-parity.test.tsx` and parsing/reveal fixtures; they do not prove constant-time updates or comparative benchmark equivalence. Profile representative streams and record fixture size, chunk cadence and environment before making performance claims.

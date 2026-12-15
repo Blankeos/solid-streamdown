@@ -46,4 +46,35 @@ For the target default pipeline, preserve sanitation and hardening when replacin
 
 Custom unified plugins, component overrides, token attributes/styles, Mermaid config and custom renderers execute as trusted code. Overriding an anchor can bypass built-in navigation handling. Mermaid SVG sanitation is separate from Markdown sanitation; callbacks that mutate sanitized DOM need independent review.
 
+## Removing `rehype-raw` from your bundle
+
+Leaving `defaultRehypePlugins.raw` out of `rehypePlugins` turns HTML off, but the main entry still imports `rehype-raw` and its dependencies (`hast-util-raw`, `parse5`), so they stay in your bundle. If you never render raw HTML, import from `@blankeos/solid-streamdown/core` instead:
+
+```tsx
+import { Streamdown } from "@blankeos/solid-streamdown/core";
+
+<Streamdown>{markdown()}</Streamdown>;
+```
+
+`@blankeos/solid-streamdown/core` has the same API as the main entry. The only difference is that `rehype-raw` is not in its `defaultRehypePlugins`, so HTML tags are escaped and displayed as text.
+
+To render HTML with the core entry by adding `rehype-raw` yourself, register it with `registerRawHtmlPlugin`. Streamdown escapes HTML unless a registered raw HTML plugin is in `rehypePlugins`. Without the call, HTML stays escaped even though `rehype-raw` is in the list. The main entry registers `rehype-raw` for you.
+
+```tsx
+import rehypeRaw from "rehype-raw";
+import {
+  Streamdown,
+  defaultRehypePlugins,
+  registerRawHtmlPlugin,
+} from "@blankeos/solid-streamdown/core";
+
+registerRawHtmlPlugin(rehypeRaw);
+
+const rehypePlugins = [rehypeRaw, ...Object.values(defaultRehypePlugins)];
+
+<Streamdown rehypePlugins={rehypePlugins}>{markdown()}</Streamdown>;
+```
+
+In most cases it is simpler to import from the main entry when you need HTML.
+
 The pipeline is synchronous; async rehype/remark transforms are not automatically supported. Use [the verification checklist](/streamdown-parity) for malformed HTML, event attributes, protocol smuggling, images and plugin replacement tests. No comprehensive security audit is claimed.

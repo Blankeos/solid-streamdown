@@ -9,3 +9,19 @@ import { cjk } from "@blankeos/solid-streamdown/cjk";
 ```
 
 `createCjkPlugin()` creates the provider; `cjk` is its preconfigured instance. The structural `CjkPlugin` supplies `remarkPluginsBefore` and `remarkPluginsAfter`, plus the deprecated combined `remarkPlugins` array. The before transform handles emphasis, and the after transforms handle CJK autolink boundaries and strikethrough around GFM. Keep that ordering when composing custom pipelines. CJK parsing is synchronous and does not require a browser. It is a Markdown parsing feature, not a font, locale or text-direction setting.
+
+### `singleTilde`
+
+Use `createCjkPlugin({ singleTilde: false })` to require double tildes for strikethrough:
+
+```tsx
+import { createCjkPlugin } from "@blankeos/solid-streamdown/cjk";
+
+const cjk = createCjkPlugin({ singleTilde: false });
+
+<Streamdown plugins={{ cjk }}>{"~単語~ and ~~二重~~"}</Streamdown>;
+```
+
+`singleTilde` is an optional boolean with a default of `true`. With `false`, `~単語~` stays literal and `~~二重~~` still renders as strikethrough.
+
+Disabling single tildes in the CJK parser alone is not enough: `remarkGfm` can still parse `~単語~` as strikethrough. Streamdown applies an explicit `singleTilde` value to directly registered `remarkGfm` plugins, but not to plugins inside presets. If you combine the CJK plugin arrays yourself in unified, pass the same value to `remarkGfm` (for example, `.use(remarkGfm, { singleTilde: false })`).

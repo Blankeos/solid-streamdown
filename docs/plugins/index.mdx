@@ -18,3 +18,5 @@ import "katex/dist/katex.min.css";
 Feature providers are opt-in. Same-package subpaths avoid the React peers declared by upstream `@streamdown/*` packages. Separate entry points do not make Shiki, KaTeX, Mermaid or CJK transforms optional package dependencies.
 
 Factories are `createCodePlugin`, `createMathPlugin`, `createCjkPlugin`, and `createMermaidPlugin`, exported from their corresponding subpaths. The structural provider contract allows alternative implementations; any component-valued provider must use Solid components.
+
+`rehype-raw` is included by the main `@blankeos/solid-streamdown` entry only. If you don't need raw HTML, import from `@blankeos/solid-streamdown/core` to keep `rehype-raw` and `parse5` out of your bundle. See [Removing rehype-raw from your bundle](/security#removing-rehype-raw-from-your-bundle).

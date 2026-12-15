@@ -13,6 +13,24 @@ description: Opt-in reveal and stream state callbacks.
 
 `animated={true}` uses word splitting, `fadeIn`, 150 ms duration, `ease`, and 40 ms stagger. Built-in styles include `fadeIn`, `blurIn`, and `slideUp`; custom animation names require corresponding `sd-<name>` keyframes in application CSS. Import the package stylesheet. Reduced-motion styles suppress motion.
 
+When `isAnimating` turns off, words that are still fading keep their running animation; Streamdown removes the animation wrappers only after the browser reports those finite `sd-*` animations finished, so the last words never pop in. Turning `animated` off or switching to `mode="static"` drops them immediately.
+
+Fenced code fades in as one unit on the shared timeline: growing the fence keeps its fade, and text after it keeps its timing. Code blocks render inside an unstyled wrapper `<div>` that carries the fade. Selectors that relied on the code block being a direct child of its parent may need updating.
+
+### Reduced motion
+
+`styles.css` respects `prefers-reduced-motion: reduce` by turning the reveal off entirely: words, spaces and list markers appear without animation, and the caret stops blinking. This is stricter than React Streamdown 2.8.2, which falls back to an opacity-only fade. To keep a fade for users who asked for less motion, override it in your own CSS:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  [data-sd-animate],
+  [data-sd-animate-space] {
+    animation: sd-fadeIn var(--sd-duration, 150ms) var(--sd-easing, ease)
+      var(--sd-delay, 0ms) both;
+  }
+}
+```
+
 `onAnimationStart` and `onAnimationEnd` describe active-state transitions, not completion of each CSS animation. Solid callbacks need no React `useCallback`. Static mode suppresses these callbacks.
 
 Reveal continuity depends on stable source identities through AST rewrites. Append-only content can still change lists, tables or reference links earlier in the document. Do not infer universal no-flicker or performance parity from individual passing fixtures.
