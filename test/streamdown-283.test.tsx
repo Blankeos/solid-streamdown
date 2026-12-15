@@ -5,7 +5,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified, type Pluggable } from "unified";
 import { Block } from "../src/block";
-import { Streamdown } from "../src/stream-markdown";
+import { Streamdown } from "../src/streamdown";
 import { cjk, createCjkPlugin } from "../src/plugins/cjk";
 
 const cleanups: (() => void)[] = [];

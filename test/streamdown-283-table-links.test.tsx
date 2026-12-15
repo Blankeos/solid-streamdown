@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { Streamdown } from "../src/stream-markdown";
+import { Streamdown } from "../src/streamdown";
 import {
   extractTableDataFromElement,
   tableDataToCSV,

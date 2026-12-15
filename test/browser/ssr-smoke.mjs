@@ -51,3 +51,26 @@ assert.equal(
 console.log(
   "Built package SSR controls and filtering passed without browser globals",
 );
+const { readFile } = await import("node:fs/promises");
+const coreEntry = await import("@blankeos/solid-streamdown/core");
+const rawSample = "Hello <kbd>Ctrl</kbd> world";
+const coreDocument = new JSDOM(
+  renderToString(() =>
+    coreEntry.Streamdown({ children: rawSample, mode: "static" }),
+  ),
+).window.document;
+assert.equal(coreDocument.querySelector("kbd"), null);
+assert.match(coreDocument.body.textContent, /<kbd>Ctrl<\/kbd>/);
+assert.ok(!("raw" in coreEntry.defaultRehypePlugins));
+const mainDocument = new JSDOM(
+  renderToString(() => Streamdown({ children: rawSample, mode: "static" })),
+).window.document;
+assert.equal(mainDocument.querySelector("kbd")?.textContent, "Ctrl");
+for (const file of ["index.js", "server.js", "dev.js"]) {
+  const source = await readFile(
+    new URL(`../../dist/core/${file}`, import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(source, /rehype-raw|hast-util-raw|parse5/);
+}
+console.log("Built core entry escapes raw HTML and never imports rehype-raw");

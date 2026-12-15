@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createSignal, onCleanup, type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { Streamdown } from "../src/stream-markdown";
+import { Streamdown } from "../src/streamdown";
 import { Block, type BlockProps } from "../src/block";
 import type { Element, Root } from "hast";
 import { useIsCodeFenceIncomplete } from "../src/block-incomplete-context";

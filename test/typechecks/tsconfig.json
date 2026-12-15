@@ -9,5 +9,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["providers.tsx", "chat.tsx"]
+  "include": ["providers.tsx", "chat.tsx", "core.tsx"]
 }

@@ -5,6 +5,7 @@ import { urlAttributes } from "html-url-attributes";
 import { parseMarkdownTree } from "../src/parser";
 import { resolveComponentFallback } from "../src/component-fallback";
 import { prepareMarkdown } from "../src/preprocess";
+import { defaultRehypePlugins } from "../src/streamdown";
 
 function elements(tree: Root | Element): Element[] {
   return tree.children.flatMap((node) =>
@@ -22,7 +23,11 @@ function text(tree: Root | Element): string {
     )
     .join("");
 }
-const native = { streamdownDefaults: true };
+// The main entry's defaults (raw HTML on); parseMarkdownTree alone uses core's.
+const native = {
+  streamdownDefaults: true,
+  defaultRehypePlugins: Object.values(defaultRehypePlugins),
+};
 
 describe("Markdown pipeline parity", () => {
   it("parses safe HTML while removing scripts, event handlers, and executable URLs", () => {

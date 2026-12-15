@@ -3,7 +3,7 @@ import { createSignal, useContext, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import type { Pluggable } from "unified";
 import { Block } from "../src/block";
-import { Streamdown } from "../src/stream-markdown";
+import { Streamdown } from "../src/streamdown";
 import { StreamdownContext } from "../src/streamdown-context";
 import type { BlockProps, StreamdownProps } from "../src/types";
 

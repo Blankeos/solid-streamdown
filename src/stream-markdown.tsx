@@ -9,8 +9,10 @@ import {
   createSignal,
   untrack,
   type Component,
+  type JSX,
 } from "solid-js";
 import type { Root } from "hast";
+import type { Pluggable, PluggableList } from "unified";
 import type {
   AnimatedProp,
   ComponentOverrides,
@@ -325,9 +327,10 @@ export const StreamMarkdown: Component<StreamMarkdownProps> = (props) => (
 );
 
 /** Native interface: stable per-index owners and content-keyed parser memos. */
-export const Streamdown: Component<
-  StreamdownProps & StreamdownRootAttributes
-> = (input) => {
+const StreamdownWithDefaults = (
+  input: StreamdownProps & StreamdownRootAttributes,
+  defaultRehypePlugins: PluggableList,
+): JSX.Element => {
   const props = mergeProps(
     {
       ...defaultStreamdownContext,
@@ -475,6 +478,7 @@ export const Streamdown: Component<
   );
   const options = createMemo<ParseOptions>(() => ({
     streamdownDefaults: true,
+    defaultRehypePlugins,
     isStreaming: false,
     skipPreprocessing: true,
     skipHtml: props.skipHtml,
@@ -663,4 +667,22 @@ export const Streamdown: Component<
       </div>
     </FeatureContext.Provider>
   );
+};
+
+/**
+ * Create a `Streamdown` component with its own default rehype plugins. The main
+ * entry adds rehype-raw on top of the core entry's defaults.
+ *
+ * Internal: deliberately not exported from either package entry, so each
+ * shipped component always owns its plugin defaults.
+ */
+export const createStreamdown = ({
+  rehypePlugins,
+}: {
+  /** Must include the core `sanitize` plugin for `allowedTags` to apply. */
+  rehypePlugins: Record<string, Pluggable>;
+}): Component<StreamdownProps & StreamdownRootAttributes> => {
+  // Stable array for processor caching, created once per factory call.
+  const defaults = Object.values(rehypePlugins);
+  return (props) => StreamdownWithDefaults(props, defaults);
 };

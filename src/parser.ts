@@ -12,17 +12,17 @@ import remarkGfm from "remark-gfm";
 import remarkRehype from "remark-rehype";
 import type { Options as RemarkRehypeOptions } from "remark-rehype";
 import { urlAttributes } from "html-url-attributes";
-import rehypeRaw from "rehype-raw";
 import { prepareMarkdown } from "./preprocess";
 import {
   defaultRemarkPluginsArray,
-  defaultRehypePluginsArray,
+  coreDefaultRehypePluginsArray,
   resolveRehypePlugins,
 } from "./markdown-plugins";
+import { hasRawHtmlPlugin } from "./raw-html-plugins";
 import { remarkEscapeHtml } from "./remark/escape-html";
 import { remarkDisableAutolinkProtocols } from "./remark/disable-autolink-protocols";
 import { rehypeLiteralTagContent } from "./rehype/literal-tag-content";
-export { defaultRehypePlugins, defaultRemarkPlugins } from "./markdown-plugins";
+export { defaultRemarkPlugins } from "./markdown-plugins";
 export { normalizeHtmlIndentation, prepareMarkdown } from "./preprocess";
 export { defaultUrlTransform } from "./safe-url";
 import { toJsxRuntime } from "hast-util-to-jsx-runtime";
@@ -67,6 +67,8 @@ export interface ParseOptions extends PreprocessOptions {
   remarkPlugins?: PluggableList;
   /** Native mode replaces raw/sanitize/harden defaults; legacy mode appends plugins. */
   rehypePlugins?: PluggableList;
+  /** Native defaults when `rehypePlugins` is omitted (core defaults otherwise). */
+  defaultRehypePlugins?: PluggableList;
   /** Overrides for the mdast-to-hast conversion */
   remarkRehypeOptions?: Readonly<RemarkRehypeOptions>;
   /** Custom URL policy; defaults to rejecting unsafe schemes */
@@ -80,11 +82,10 @@ function createProcessor(options: ParseOptions = {}) {
         options.rehypePlugins,
         options.allowedTags,
         options.undoubleClobberPrefix,
+        options.defaultRehypePlugins,
       )
     : (options.rehypePlugins ?? []);
-  const hasRaw = rehypePlugins.some(
-    (plugin) => (Array.isArray(plugin) ? plugin[0] : plugin) === rehypeRaw,
-  );
+  const hasRaw = hasRawHtmlPlugin(rehypePlugins);
   const remarkPlugins = withGfmSingleTilde(
     native
       ? (options.remarkPlugins ?? defaultRemarkPluginsArray)
@@ -136,6 +137,9 @@ function withGfmSingleTilde(
   });
 }
 
+const defaultsOf = (options: ParseOptions): PluggableList =>
+  options.defaultRehypePlugins ?? coreDefaultRehypePluginsArray;
+
 // Processor configuration is trusted application code. Cache by function/object
 // identity, not plugin names or JSON: same-named closures and nonserializable
 // options must never share a processor. The bounded LRU stores no source trees.
@@ -167,7 +171,14 @@ function getCachedProcessor(options: ParseOptions = {}) {
     !!options.streamdownDefaults,
     options.remarkPlugins === undefined,
     options.rehypePlugins === undefined,
-    options.rehypePlugins === defaultRehypePluginsArray,
+    options.rehypePlugins === defaultsOf(options),
+    // Each Streamdown component owns its defaults (the core entry has no raw
+    // HTML), and registering a raw HTML plugin changes HTML escaping.
+    pluginKey(defaultsOf(options)),
+    hasRawHtmlPlugin(
+      options.rehypePlugins ??
+        (options.streamdownDefaults ? defaultsOf(options) : []),
+    ),
     pluginKey(options.remarkPlugins),
     pluginKey(options.rehypePlugins),
     identity(options.remarkRehypeOptions),

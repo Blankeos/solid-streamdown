@@ -8,7 +8,7 @@ import { BlockIncompleteContext } from "../src/block-incomplete-context";
 import { PanZoom } from "../src/mermaid";
 import { normalizeMermaidInlineSvg } from "../src/mermaid-utils";
 import { createMermaidPlugin } from "../src/plugins/mermaid";
-import { Streamdown } from "../src/stream-markdown";
+import { Streamdown } from "../src/streamdown";
 import type { MermaidErrorComponentProps } from "../src/types";
 
 // Streamdown 2.8.1 reference: vercel/streamdown tag streamdown@2.8.1 (9e8fb51).

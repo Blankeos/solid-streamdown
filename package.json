@@ -17,6 +17,16 @@
       "node": "./dist/index/server.js",
       "import": "./dist/index/index.js"
     },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "solid": "./dist/core/index.jsx",
+      "browser": {
+        "development": "./dist/core/dev.js",
+        "import": "./dist/core/index.js"
+      },
+      "node": "./dist/core/server.js",
+      "import": "./dist/core/index.js"
+    },
     "./styles.css": "./styles.css",
     "./code": {
       "types": "./dist/code/index.d.ts",

@@ -9,6 +9,11 @@ const presetOptions: preset.PresetOptions = {
       dev_entry: true,
       server_entry: true,
     },
+    {
+      entry: "src/core.tsx",
+      dev_entry: true,
+      server_entry: true,
+    },
     ...["code", "math", "cjk", "mermaid"].map((name) => ({
       entry: `src/plugins/${name}.ts`,
     })),

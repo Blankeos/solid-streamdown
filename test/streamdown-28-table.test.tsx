@@ -10,7 +10,7 @@ import { marked } from "marked";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
 import { parseMarkdown } from "../src/parser";
-import { Streamdown } from "../src/stream-markdown";
+import { Streamdown } from "../src/streamdown";
 import { FeatureContext } from "../src/feature-block";
 import { createMathPlugin } from "../src/plugins/math";
 import {
