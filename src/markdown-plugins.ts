@@ -6,9 +6,9 @@
 import { decodeNamedCharacterReference } from "decode-named-character-reference";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
-import { harden } from "rehype-harden";
 import remarkGfm from "remark-gfm";
 import type { Pluggable, PluggableList } from "unified";
+import { rehypeHarden } from "./rehype/harden";
 import { remarkCodeMeta } from "./remark/code-meta";
 
 export const CLOBBER_PREFIX = "user-content-";
@@ -147,7 +147,7 @@ export const defaultRehypePlugins: Record<string, Pluggable> = {
   sanitize: [rehypeSanitize, defaultSanitizeSchema],
   undoubleClobberPrefix: rehypeUndoubleClobberPrefix,
   harden: [
-    harden,
+    rehypeHarden,
     {
       allowedImagePrefixes: ["*"],
       allowedLinkPrefixes: ["*"],

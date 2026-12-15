@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type JSX } from "solid-js";
+import { createSignal, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { Streamdown } from "../src/stream-markdown";
 
@@ -46,5 +46,46 @@ describe("2.8.2 remend 1.5.2 streaming links (#805, #790)", () => {
     await tick();
     expect(container.textContent).toBe("See Pi");
     expect(container.textContent).not.toContain("](");
+  });
+});
+
+describe("2.8.3 incomplete images with rehype-harden 1.1.11 (#825)", () => {
+  it("passes the placeholder and then the completed URL to a custom image renderer", async () => {
+    const [text, setText] = createSignal("![logo](https://exam");
+    const components = {
+      img: (props: { alt?: string; src?: string }) => (
+        <span data-src={props.src}>{props.alt}</span>
+      ),
+    };
+    const container = mount(() => (
+      <Streamdown components={components} mode="streaming">
+        {text()}
+      </Streamdown>
+    ));
+    await tick();
+
+    const pending = container.querySelector("[data-src]");
+    expect(pending?.getAttribute("data-src")).toBe(
+      "streamdown:incomplete-image",
+    );
+    expect(pending?.textContent).toBe("logo");
+    expect(container.querySelector("img")).toBeNull();
+
+    setText("![logo](https://example.com/logo.png)");
+    await tick();
+    expect(
+      container.querySelector("[data-src]")?.getAttribute("data-src"),
+    ).toBe("https://example.com/logo.png");
+  });
+
+  it("keeps the default loading placeholder while an image streams", async () => {
+    const container = mount(() => (
+      <Streamdown mode="streaming">{"![logo](https://exam"}</Streamdown>
+    ));
+    await tick();
+    expect(
+      container.querySelector('[data-streamdown="image-placeholder"]'),
+    ).not.toBeNull();
+    expect(container.querySelector("img")).toBeNull();
   });
 });
