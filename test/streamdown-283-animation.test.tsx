@@ -1,5 +1,5 @@
 import process from "node:process";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSignal, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { Streamdown } from "../src/streamdown";
@@ -17,7 +17,10 @@ function mount(ui: () => JSX.Element) {
   });
   return container;
 }
-afterEach(() => cleanups.splice(0).forEach((f) => f()));
+afterEach(() => {
+  cleanups.splice(0).forEach((f) => f());
+  vi.restoreAllMocks();
+});
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function pendingAnimation() {
@@ -202,5 +205,247 @@ describe("2.8.2 animation drain opt-out (#619)", () => {
     // The abandoned drain must not resurrect the spans once it settles.
     await pending.finish();
     expect(m.spans()).toHaveLength(0);
+  });
+});
+
+describe("2.8.2 animation history after clearing content (#619)", () => {
+  const batch = "Alpha beta gamma delta epsilon zeta eta theta";
+  const read = (container: Element) =>
+    Array.from(container.querySelectorAll<HTMLElement>("[data-sd-animate]"));
+  const delays = (container: Element) =>
+    read(container).map((word) =>
+      Number.parseFloat(word.style.getPropertyValue("--sd-delay") || "0"),
+    );
+
+  it.each([50, 1000])(
+    "animates the first batch again after clearing at %i ms",
+    async (elapsed) => {
+      let now = 1000;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      const [text, setText] = createSignal(batch);
+      const container = mount(() => (
+        <Streamdown animated={{ duration: 250, stagger: 40 }} isAnimating>
+          {text()}
+        </Streamdown>
+      ));
+      await flush();
+      const first = delays(container);
+      now += elapsed;
+      // Streaming updates are coalesced per animation frame.
+      const frame = () => new Promise((resolve) => setTimeout(resolve, 40));
+      setText("");
+      await frame();
+      setText(batch);
+      await frame();
+      const words = read(container);
+      expect(words).toHaveLength(8);
+      for (const word of words)
+        expect(word.style.getPropertyValue("--sd-duration")).toBe("250ms");
+      expect(delays(container)).toEqual(first);
+    },
+  );
+
+  it("restarts the opening batch at delay 0 with a custom backlog cap after a drain", async () => {
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const config = { duration: 250, maxBacklogMs: 60, stagger: 40 };
+    const [state, setState] = createSignal({ text: batch, streaming: true });
+    const container = mount(() => (
+      <Streamdown animated={config} isAnimating={state().streaming}>
+        {state().text}
+      </Streamdown>
+    ));
+    await flush();
+    const first = delays(container);
+    expect(first).toHaveLength(8);
+    expect(first[0]).toBe(0);
+    expect(Math.max(...first)).toBe(60);
+
+    const pending = pendingAnimation();
+    stub(container.firstElementChild as HTMLElement, () => [
+      pending.animation,
+    ]);
+    now += 1200;
+    setState({ text: batch, streaming: false });
+    await flush();
+    expect(read(container)).toHaveLength(8);
+    await pending.finish();
+    expect(read(container)).toHaveLength(0);
+
+    setState({ text: "", streaming: false });
+    await flush();
+    now += 100;
+    setState({ text: batch, streaming: true });
+    await flush();
+    const replay = read(container);
+    expect(replay).toHaveLength(8);
+    for (const word of replay)
+      expect(word.style.getPropertyValue("--sd-duration")).toBe("250ms");
+    expect(delays(container)).toEqual(first);
+  });
+});
+
+// Streamdown 2.8.2 reference: packages/streamdown/__tests__/
+// animation-layout-whitespace.test.tsx. Solid renders whitespace in separate
+// data-sd-animate-space hosts, so arriving text is compared without spaces.
+const layoutPrefixes = [
+  ["paragraph", "But in ourselves, that we"],
+  ["tight list", "1. First\n2. But in ourselves, that we"],
+  ["loose ordered list", "1. First\n\n2. But in ourselves, that we"],
+  ["loose unordered list", "- First\n\n- But in ourselves, that we"],
+  ["italic list item", "1. First\n\n2. *But in ourselves, that we"],
+  ["nested list", "- First\n\n  - But in ourselves, that we"],
+  ["quoted list", "> 1. First\n>\n> 2. But in ourselves, that we"],
+];
+
+describe.each(["word", "char"] as const)(
+  "2.8.2 layout whitespace (%s) (#619)",
+  (sep) => {
+    it.each(layoutPrefixes)(
+      "fades every arriving unit in a %s",
+      async (_, prefix) => {
+        const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+        const [text, setText] = createSignal(prefix!);
+        const container = mount(() => (
+          <Streamdown animated={{ duration: 250, stagger: 10, sep }} isAnimating>
+            {text()}
+          </Streamdown>
+        ));
+        await flush();
+        const read = () =>
+          Array.from(
+            container.querySelectorAll<HTMLElement>("[data-sd-animate]"),
+          );
+        const previous = read();
+        const styles = previous.map((word) => word.getAttribute("style"));
+        clock.mockReturnValue(1050);
+        setText(`${prefix} are underlings.`);
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        const updated = read();
+        for (const [index, word] of previous.entries()) {
+          expect(updated[index]).toBe(word);
+          expect(word.getAttribute("style")).toBe(styles[index]);
+        }
+        const arrived = updated.slice(previous.length);
+        expect(arrived.map((word) => word.textContent).join("")).toBe(
+          "areunderlings.",
+        );
+        for (const word of arrived)
+          expect(word.style.getPropertyValue("--sd-duration")).toBe("250ms");
+        const delays = arrived.map((word) =>
+          Number.parseFloat(word.style.getPropertyValue("--sd-delay") || "0"),
+        );
+        for (let index = 1; index < delays.length; index++)
+          expect(delays[index]).toBeGreaterThan(delays[index - 1]!);
+      },
+    );
+  },
+);
+
+it("2.8.2 preserves source whitespace between inline elements in the animation offsets (#619)", async () => {
+  const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+  const [text, setText] = createSignal("1. First\n\n2. *One* ");
+  const container = mount(() => (
+    <Streamdown animated={{ duration: 250, stagger: 10 }} isAnimating>
+      {text()}
+    </Streamdown>
+  ));
+  await flush();
+  clock.mockReturnValue(1050);
+  setText("1. First\n\n2. *One* **two** three");
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  const words = Array.from(
+    container.querySelectorAll<HTMLElement>("[data-sd-animate]"),
+  );
+  expect(words.slice(-2).map((word) => word.textContent)).toEqual([
+    "two",
+    "three",
+  ]);
+  for (const word of words.slice(-2))
+    expect(word.style.getPropertyValue("--sd-duration")).toBe("250ms");
+});
+
+// Streamdown 2.8.2 reference: void-element-animation.test.tsx and
+// animate.test.ts "code fence animation" (#619).
+describe("2.8.2 fenced code animates as one unit (#619)", () => {
+  const codeOf = (container: Element) =>
+    container.querySelector('[data-streamdown="code-block"]');
+
+  it("keeps the animated code wrapper when a streamed fence grows", async () => {
+    const prefix = "### Code example\n\n```js\nconst x = 1";
+    const [text, setText] = createSignal(prefix);
+    const container = mount(() => (
+      <Streamdown animated={{ duration: 500 }} isAnimating>
+        {text()}
+      </Streamdown>
+    ));
+    await flush();
+    const code = codeOf(container);
+    const wrapper = code?.closest("[data-sd-animate]");
+    expect(wrapper).not.toBeNull();
+    expect(wrapper?.getAttribute("style")).toContain("--sd-duration: 500ms");
+    expect(code?.querySelector("[data-sd-animate]")).toBeNull();
+    const style = wrapper?.getAttribute("style");
+
+    setText(`${prefix}\nconst y = 2\n\`\`\``);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(codeOf(container)).toBe(code);
+    expect(code?.closest("[data-sd-animate]")).toBe(wrapper);
+    expect(wrapper?.getAttribute("style")).toBe(style);
+    expect(code?.textContent).toContain("const y = 2");
+  });
+
+  it("reserves one timeline slot, so following text cascades after the fence", async () => {
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+    const container = mount(() => (
+      <Streamdown animated={{ duration: 250, stagger: 40 }} isAnimating>
+        {"```js\nconst a = 1;\nconst b = 2;\n```\n\nAfter words"}
+      </Streamdown>
+    ));
+    await flush();
+    const wrapper = codeOf(container)?.closest<HTMLElement>(
+      "[data-sd-animate]",
+    );
+    expect(wrapper?.style.getPropertyValue("--sd-delay") || "0ms").toBe(
+      "0ms",
+    );
+    const words = Array.from(
+      container.querySelectorAll<HTMLElement>("p [data-sd-animate]"),
+    );
+    expect(words.map((word) => word.textContent)).toEqual(["After", "words"]);
+    const delays = words.map((word) =>
+      Number.parseFloat(word.style.getPropertyValue("--sd-delay") || "0"),
+    );
+    expect(delays).toEqual([40, 80]);
+  });
+
+  it("keeps the wrapper animated until the fade finishes, then settles without a remount", async () => {
+    const pending = pendingAnimation();
+    const [streaming, setStreaming] = createSignal(true);
+    const container = mount(() => (
+      <Streamdown animated={{ duration: 250 }} isAnimating={streaming()}>
+        {"### Code example\n\n```js\nconst x = 1\n```\n"}
+      </Streamdown>
+    ));
+    await flush();
+    const code = codeOf(container);
+    const wrapper = code?.parentElement ?? null;
+    expect(wrapper?.getAttribute("data-sd-animate")).not.toBeNull();
+    expect(wrapper?.getAttribute("style")).toContain("--sd-duration: 250ms");
+    stub(container.firstElementChild as HTMLElement, () => [
+      pending.animation,
+    ]);
+
+    setStreaming(false);
+    await flush();
+    expect(codeOf(container)).toBe(code);
+    expect(code?.parentElement).toBe(wrapper);
+    expect(wrapper?.getAttribute("data-sd-animate")).not.toBeNull();
+
+    await pending.finish();
+    expect(container.querySelectorAll("[data-sd-animate]")).toHaveLength(0);
+    expect(wrapper?.getAttribute("data-sd-animate")).toBeNull();
+    expect(codeOf(container)).toBe(code);
+    expect(code?.parentElement).toBe(wrapper);
   });
 });

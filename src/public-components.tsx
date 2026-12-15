@@ -229,9 +229,22 @@ export const defaultComponents: DefaultComponents = {
       />
     );
   },
-  pre: (p) => (
-    <FenceContext.Provider value={true}>{p.children}</FenceContext.Provider>
-  ),
+  // The wrapper carries the animate plugin's fade for the whole code block:
+  // the code block, Mermaid and raw renderers own their own hosts. It is always
+  // rendered, so settling the animation never remounts the block.
+  pre: (p) => {
+    const [local, rest] = splitProps(p as HostProps<"div">, [
+      "children",
+      "node",
+    ]);
+    return (
+      <div {...rest}>
+        <FenceContext.Provider value={true}>
+          {local.children}
+        </FenceContext.Provider>
+      </div>
+    );
+  },
   code: Code,
   p: Paragraph,
 };
