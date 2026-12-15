@@ -48,7 +48,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "prepublishOnly": "bun run build",
-    "check:fix": "prettier --write src/*.ts src/*.tsx src/plugins src/styles.css test/streamdown.test.tsx test/browser package.json tsup.config.ts playwright.config.ts vitest.config.ts README.md docs/streamdown-parity.md ATTRIBUTION.md styles.css",
+    "check:fix": "prettier --write src/*.ts src/*.tsx src/plugins src/rehype src/styles.css test/streamdown.test.tsx test/*-283*.ts test/*-283*.tsx test/browser package.json tsup.config.ts playwright.config.ts vitest.config.ts README.md docs/streamdown-parity.md ATTRIBUTION.md styles.css",
     "test:browser": "playwright test",
     "test:types": "tsc -p test/typechecks/tsconfig.json && tsc -p test/typechecks/tsconfig.exact-optional.json",
     "test:ssr": "node test/browser/ssr-smoke.mjs",
