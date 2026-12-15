@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import type { Root } from "hast";
-import { Streamdown } from "../../src/stream-markdown";
+import { Streamdown } from "../../src/streamdown";
 
 export function mountSvgParity() {
   const root = document.createElement("main");

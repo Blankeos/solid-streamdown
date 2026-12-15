@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { FeatureContext } from "../../src/feature-block";
 import { Table } from "../../src/table";
 import { PanZoom } from "../../src/mermaid";
-import { Streamdown } from "../../src/stream-markdown";
+import { Streamdown } from "../../src/streamdown";
 export function mountSchedulingParity() {
   const root = document.createElement("main");
   document.body.replaceChildren(root);
