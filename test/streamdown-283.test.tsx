@@ -4,6 +4,7 @@ import { render } from "solid-js/web";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified, type Pluggable } from "unified";
+import { Block } from "../src/block";
 import { Streamdown } from "../src/stream-markdown";
 import { cjk, createCjkPlugin } from "../src/plugins/cjk";
 
@@ -223,5 +224,109 @@ describe("2.8.3 CJK singleTilde (#812)", () => {
     await tick();
     expect(struck(on)).toEqual(["単語", "二重"]);
     expect(struck(off)).toEqual(["二重"]);
+  });
+});
+
+describe("2.8.2 block dir without wrappers (#799)", () => {
+  const rootOf = (container: Element) =>
+    container.firstElementChild as HTMLElement;
+
+  it("puts dir on the root container without a wrapper in streaming mode", async () => {
+    const container = mount(() => (
+      <Streamdown dir="rtl">{"مرحبا\n\nبالعالم\n\n- واحد\n- اثنان"}</Streamdown>
+    ));
+    await tick();
+    const root = rootOf(container);
+    const children = Array.from(root.children) as HTMLElement[];
+    expect(root.getAttribute("dir")).toBe("rtl");
+    expect(children.map((el) => el.tagName)).toEqual(["P", "P", "UL"]);
+    for (const el of children) expect(el.style.display).not.toBe("contents");
+  });
+
+  it('keeps standalone images and tables as direct children of the root with dir="rtl"', async () => {
+    const container = mount(() => (
+      <Streamdown dir="rtl">
+        {
+          "![صورة](https://example.com/pic.png)\n\n| English | عربي |\n| --- | --- |\n| Hello | مرحبا |"
+        }
+      </Streamdown>
+    ));
+    await tick();
+    const root = rootOf(container);
+    expect(root.getAttribute("dir")).toBe("rtl");
+    expect(Array.from(root.children)).toEqual([
+      container.querySelector('[data-streamdown="image-wrapper"]'),
+      container.querySelector('[data-streamdown="table-wrapper"]'),
+    ]);
+  });
+
+  it.each([
+    ["rtl", "| المنتج | السعر |\n| --- | --- |\n| كتاب | ٢٥ |"],
+    ["ltr", "| Product | Price |\n| --- | --- |\n| Book | 25 |"],
+  ])('applies %s to the table wrapper with dir="auto"', async (dir, md) => {
+    const container = mount(() => <Streamdown dir="auto">{md}</Streamdown>);
+    await tick();
+    expect(
+      container
+        .querySelector('[data-streamdown="table-wrapper"]')
+        ?.getAttribute("dir"),
+    ).toBe(dir);
+  });
+
+  it.each([
+    ["rtl", "![صورة](https://example.com/pic.png)"],
+    ["ltr", "![A photo](https://example.com/pic.png)"],
+  ])('applies %s to standalone images with dir="auto"', async (dir, md) => {
+    const container = mount(() => <Streamdown dir="auto">{md}</Streamdown>);
+    await tick();
+    expect(
+      container
+        .querySelector('[data-streamdown="image-wrapper"]')
+        ?.getAttribute("dir"),
+    ).toBe(dir);
+  });
+
+  it("applies dir to a standalone image when Block is used directly", async () => {
+    const container = mount(() => (
+      <Block
+        content={"![صورة](https://example.com/pic.png)"}
+        dir="rtl"
+        index={0}
+        isIncomplete={false}
+        shouldNormalizeHtmlIndentation={false}
+        shouldParseIncompleteMarkdown={false}
+      />
+    ));
+    await tick();
+    expect(
+      container
+        .querySelector('[data-streamdown="image-wrapper"]')
+        ?.getAttribute("dir"),
+    ).toBe("rtl");
+  });
+
+  it('keeps blocks as direct children of the root with dir="auto"', async () => {
+    const container = mount(() => (
+      <Streamdown dir="auto">{"Hello\n\nمرحبا"}</Streamdown>
+    ));
+    await tick();
+    const children = Array.from(rootOf(container).children);
+    expect(children.map((el) => el.tagName)).toEqual(["P", "P"]);
+    expect(children.map((el) => el.getAttribute("dir"))).toEqual([
+      "ltr",
+      "rtl",
+    ]);
+  });
+
+  it("does not override a dir an element already carries", async () => {
+    const container = mount(() => (
+      <Streamdown dir="rtl">{'<p dir="ltr">Hello</p>\n\nمرحبا'}</Streamdown>
+    ));
+    await tick();
+    const children = Array.from(rootOf(container).children);
+    expect(children.map((el) => el.getAttribute("dir"))).toEqual([
+      "ltr",
+      "rtl",
+    ]);
   });
 });

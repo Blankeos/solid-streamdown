@@ -2,7 +2,6 @@ import {
   createMemo,
   createEffect,
   mergeProps,
-  Show,
   type Component,
 } from "solid-js";
 import type { Root } from "hast";
@@ -10,6 +9,7 @@ import { visit } from "unist-util-visit";
 import { parseMarkdownTree, type ParseOptions } from "./parser";
 import { HastRoot } from "./hast-render";
 import { shareHast } from "./share-hast";
+import { rehypeRootDirection } from "./rehype/root-direction";
 import { BlockIncompleteContext } from "./block-incomplete-context";
 import { REUSE_SETTLED, type AnimatePlugin } from "./animate-plugin";
 import type { StreamdownProps } from "./types";
@@ -105,6 +105,10 @@ export const Block: Component<BlockProps> = (props) => {
   const tree = createMemo(
     () => {
       const parsed = copyHast(baseTree());
+      // Direction goes on the block's own top-level elements, not a wrapper,
+      // so the root's direct-child selectors keep matching them.
+      const dir = props.dir;
+      if (dir) rehypeRootDirection({ dir })(parsed);
       props.animatePlugin?.rehypePlugin(REUSE_SETTLED)(parsed);
       previousTree = shareHast(previousTree, parsed);
       return previousTree;
@@ -117,16 +121,9 @@ export const Block: Component<BlockProps> = (props) => {
     tree();
     props.animatePlugin?.commit();
   });
-  const Inner = () => (
-    <HastRoot tree={tree} components={props.components} dropSeparators />
-  );
   return (
     <BlockIncompleteContext.Provider value={() => props.isIncomplete}>
-      <Show when={props.dir} fallback={<Inner />}>
-        <div dir={props.dir} style={{ display: "contents" }}>
-          <Inner />
-        </div>
-      </Show>
+      <HastRoot tree={tree} components={props.components} dropSeparators />
     </BlockIncompleteContext.Provider>
   );
 };

@@ -643,10 +643,12 @@ export const Streamdown: Component<
                   props.normalizeHtmlIndentation ?? false
                 }
                 isIncomplete={incompleteBlocks()[index]}
+                // An explicit dir lives on the root and blocks inherit it;
+                // "auto" resolves per block.
                 dir={
                   props.dir === "auto"
                     ? detectTextDirection(content())
-                    : props.dir
+                    : undefined
                 }
                 parseOptions={options()}
                 sourceOffset={offsets()[index]}
