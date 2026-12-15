@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSignal, type JSX } from "solid-js";
 import { render } from "solid-js/web";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import { unified, type Pluggable } from "unified";
 import { Streamdown } from "../src/stream-markdown";
+import { cjk, createCjkPlugin } from "../src/plugins/cjk";
 
 const cleanups: (() => void)[] = [];
 function mount(ui: () => JSX.Element) {
@@ -87,5 +91,137 @@ describe("2.8.3 incomplete images with rehype-harden 1.1.11 (#825)", () => {
       container.querySelector('[data-streamdown="image-placeholder"]'),
     ).not.toBeNull();
     expect(container.querySelector("img")).toBeNull();
+  });
+});
+
+describe("2.8.3 CJK singleTilde (#812)", () => {
+  const markdown = "~単語~ and ~~二重~~";
+  const struck = (container: Element) =>
+    Array.from(container.querySelectorAll("del"), (del) => del.textContent);
+
+  it("preserves single tildes as text in the plugin pipeline", async () => {
+    const plugin = createCjkPlugin({ singleTilde: false });
+    expect(plugin.singleTilde).toBe(false);
+    const processor = unified()
+      .use(remarkParse)
+      .use(plugin.remarkPluginsBefore)
+      .use(remarkGfm, { singleTilde: false })
+      .use(plugin.remarkPluginsAfter);
+    const tree = await processor.run(processor.parse(markdown));
+    expect(tree).toMatchObject({
+      type: "root",
+      children: [
+        {
+          type: "paragraph",
+          children: [
+            { type: "text", value: "~単語~ and " },
+            { type: "delete", children: [{ type: "text", value: "二重" }] },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("omits singleTilde from plugins that do not set it", () => {
+    expect(cjk).not.toHaveProperty("singleTilde");
+    expect(createCjkPlugin({ singleTilde: undefined })).not.toHaveProperty(
+      "singleTilde",
+    );
+  });
+
+  it.each<[string, typeof cjk]>([
+    ["the default plugin", cjk],
+    ["an undefined option", createCjkPlugin({ singleTilde: undefined })],
+    ["an enabled option", createCjkPlugin({ singleTilde: true })],
+  ])("strikes through both words with %s", async (_name, plugin) => {
+    const container = mount(() => (
+      <Streamdown mode="static" plugins={{ cjk: plugin }}>
+        {markdown}
+      </Streamdown>
+    ));
+    await tick();
+    expect(struck(container)).toEqual(["単語", "二重"]);
+  });
+
+  it.each<[string, Pluggable[] | undefined]>([
+    ["default GFM", undefined],
+    ["a bare GFM plugin", [remarkGfm]],
+    [
+      "a GFM tuple with conflicting options",
+      [[remarkGfm, Object.freeze({ singleTilde: true }), "extra argument"]],
+    ],
+    ["a GFM tuple enabled with true", [[remarkGfm, true]]],
+    ["a GFM tuple with null options", [[remarkGfm, null]]],
+  ])("preserves single tildes with %s", async (_name, remarkPlugins) => {
+    if (remarkPlugins) {
+      for (const plugin of remarkPlugins) {
+        if (Array.isArray(plugin)) Object.freeze(plugin);
+      }
+      Object.freeze(remarkPlugins);
+    }
+    const container = mount(() => (
+      <Streamdown
+        mode="static"
+        plugins={{ cjk: createCjkPlugin({ singleTilde: false }) }}
+        remarkPlugins={remarkPlugins}
+      >
+        {markdown}
+      </Streamdown>
+    ));
+    await tick();
+    expect(container.textContent).toBe("~単語~ and 二重");
+    expect(struck(container)).toEqual(["二重"]);
+  });
+
+  it.each<[string, Pluggable[]]>([
+    ["absent", []],
+    ["disabled", [[remarkGfm, false]]],
+  ])("keeps tildes and URLs literal with GFM %s", async (_name, gfm) => {
+    const content = "~単語~ and https://example.com";
+    const container = mount(() => (
+      <Streamdown
+        mode="static"
+        plugins={{ cjk: createCjkPlugin({ singleTilde: false }) }}
+        remarkPlugins={gfm}
+      >
+        {content}
+      </Streamdown>
+    ));
+    await tick();
+    expect(container.textContent).toBe(content);
+    expect(container.querySelector("a, del")).toBeNull();
+  });
+
+  it("does not override GFM in a preset", async () => {
+    const container = mount(() => (
+      <Streamdown
+        mode="static"
+        plugins={{ cjk: createCjkPlugin({ singleTilde: false }) }}
+        remarkPlugins={[{ plugins: [remarkGfm] }]}
+      >
+        {markdown}
+      </Streamdown>
+    ));
+    await tick();
+    expect(struck(container)).toEqual(["単語", "二重"]);
+  });
+
+  it("does not share a processor between singleTilde settings", async () => {
+    const on = mount(() => (
+      <Streamdown mode="static" plugins={{ cjk }}>
+        {markdown}
+      </Streamdown>
+    ));
+    const off = mount(() => (
+      <Streamdown
+        mode="static"
+        plugins={{ cjk: createCjkPlugin({ singleTilde: false }) }}
+      >
+        {markdown}
+      </Streamdown>
+    ));
+    await tick();
+    expect(struck(on)).toEqual(["単語", "二重"]);
+    expect(struck(off)).toEqual(["二重"]);
   });
 });
