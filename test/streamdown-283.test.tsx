@@ -5,7 +5,9 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified, type Pluggable } from "unified";
 import { Block } from "../src/block";
-import { Streamdown } from "../src/streamdown";
+import { defaultRehypePlugins, Streamdown } from "../src/streamdown";
+import { parseMarkdownTree } from "../src/parser";
+import type { Element, Root } from "hast";
 import { cjk, createCjkPlugin } from "../src/plugins/cjk";
 
 const cleanups: (() => void)[] = [];
@@ -328,5 +330,67 @@ describe("2.8.2 block dir without wrappers (#799)", () => {
       "ltr",
       "rtl",
     ]);
+  });
+});
+
+describe("2.8.3 rehype-harden >= 1.1.10 keeps source positions", () => {
+  // rehype-harden 1.1.10+ rebuilds every node without `position` or `data`.
+  // Solid's reveal keys characters by source offset, so losing positions makes
+  // characters restart their fade on structural rewrites.
+  const native = {
+    streamdownDefaults: true,
+    defaultRehypePlugins: Object.values(defaultRehypePlugins),
+  };
+
+  it("keeps positions on elements and text after the default pipeline", () => {
+    const tree = parseMarkdownTree("Hello *world*\n\n- item", native);
+    const paragraph = tree.children[0] as Element;
+    const emphasis = paragraph.children[1] as Element;
+    expect(paragraph.position?.start.offset).toBe(0);
+    expect(emphasis.tagName).toBe("em");
+    expect(emphasis.position?.start.offset).toBe(6);
+    expect(emphasis.children[0]?.position?.start.offset).toBe(7);
+    const list = tree.children.find(
+      (node) => node.type === "element" && node.tagName === "ul",
+    ) as Element;
+    expect(list.position?.start.offset).toBe(15);
+  });
+
+  it("keeps data set by a rehype plugin that runs before hardening", () => {
+    const tag = () => (tree: Root) => {
+      (tree.children[0] as Element).data = { tagged: true } as never;
+    };
+    const { harden, ...beforeHarden } = defaultRehypePlugins;
+    const tree = parseMarkdownTree("Hello", {
+      ...native,
+      rehypePlugins: [...Object.values(beforeHarden), tag, harden!],
+    });
+    expect((tree.children[0] as Element).data).toEqual({ tagged: true });
+  });
+
+  it("still blocks unsafe links", () => {
+    const tree = parseMarkdownTree("[a](javascript:alert(1)) b", native);
+    const paragraph = tree.children[0] as Element;
+    expect(
+      paragraph.children.some(
+        (node) => node.type === "element" && node.tagName === "a",
+      ),
+    ).toBe(false);
+    expect(paragraph.position?.start.offset).toBe(0);
+  });
+
+  it("keys animated characters by source offset", async () => {
+    const container = mount(() => (
+      <Streamdown animated isAnimating>
+        {"Hello *world*"}
+      </Streamdown>
+    ));
+    await tick();
+    const keys = Array.from(
+      container.querySelectorAll("[data-sd-animate]"),
+      (node) => node.getAttribute("data-sd-key"),
+    );
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) expect(key).toMatch(/^source:/);
   });
 });
