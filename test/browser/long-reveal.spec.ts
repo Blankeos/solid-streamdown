@@ -65,16 +65,26 @@ test("long guide keeps aged characters visible during structural Markdown rewrit
       }
     }
     // Let in-flight reveals run to completion (bounded) instead of sleeping a
-    // fixed time: animations only advance on rendered frames.
-    await Promise.race([
-      Promise.all(
-        document
-          .querySelector(".reveal")!
-          .getAnimations({ subtree: true })
-          .map((animation) => animation.finished),
-      ),
-      new Promise((resolve) => setTimeout(resolve, 30000)),
-    ]);
+    // fixed time: animations only advance on rendered frames. Resample until
+    // nothing finite is running: a structural rewrite can cancel an animation
+    // (rejecting `finished`) and start new ones after an earlier snapshot.
+    const reveal = document.querySelector(".reveal")!;
+    const deadline = performance.now() + 30000;
+    for (;;) {
+      const running = reveal
+        .getAnimations({ subtree: true })
+        .filter(
+          (animation) =>
+            animation.playState === "running" &&
+            Number.isFinite(animation.effect?.getComputedTiming().endTime),
+        );
+      const remaining = deadline - performance.now();
+      if (running.length === 0 || remaining <= 0) break;
+      await Promise.race([
+        Promise.allSettled(running.map((animation) => animation.finished)),
+        new Promise((resolve) => setTimeout(resolve, remaining)),
+      ]);
+    }
     return {
       failures,
       aged,
