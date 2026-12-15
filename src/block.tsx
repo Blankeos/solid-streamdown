@@ -1,9 +1,4 @@
-import {
-  createMemo,
-  createEffect,
-  mergeProps,
-  type Component,
-} from "solid-js";
+import { createMemo, createEffect, mergeProps, type Component } from "solid-js";
 import type { Root } from "hast";
 import { visit } from "unist-util-visit";
 import { parseMarkdownTree, type ParseOptions } from "./parser";

@@ -130,7 +130,9 @@ describe("1.0.6 Mermaid configuration isolation (#826)", () => {
     vi.mocked(mermaidLib.render).mockRejectedValueOnce(new Error("invalid"));
     const plugin = createMermaidPlugin();
     await expect(
-      plugin.getMermaid({ securityLevel: "loose" }).render("invalid", "invalid"),
+      plugin
+        .getMermaid({ securityLevel: "loose" })
+        .render("invalid", "invalid"),
     ).rejects.toThrow("invalid");
 
     await plugin.getMermaid().render("valid", "graph TD; A-->B");

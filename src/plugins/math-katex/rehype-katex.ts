@@ -33,7 +33,7 @@ const emptyClasses: ReadonlyArray<string | number> = [];
  * class with KaTeX.
  */
 export default function rehypeKatex(
-  options?: Readonly<Options> | null | undefined
+  options?: Readonly<Options> | null | undefined,
 ) {
   const settings = options || emptyOptions;
 

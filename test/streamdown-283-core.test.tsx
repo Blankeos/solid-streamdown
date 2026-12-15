@@ -48,7 +48,9 @@ describe("2.8.3 core entry (#814)", () => {
 
   it("escapes raw HTML to text by default", async () => {
     const { Streamdown } = await load("../src/core");
-    const container = mount(() => <Streamdown mode="static">{html}</Streamdown>);
+    const container = mount(() => (
+      <Streamdown mode="static">{html}</Streamdown>
+    ));
     await tick();
     expect(container.querySelector("kbd")).toBeNull();
     expect(container.textContent).toContain("<kbd>Ctrl</kbd>");
@@ -118,7 +120,9 @@ describe("2.8.3 main entry keeps raw HTML (#814)", () => {
 
   it("renders raw HTML by default", async () => {
     const { Streamdown } = await load("../src/index");
-    const container = mount(() => <Streamdown mode="static">{html}</Streamdown>);
+    const container = mount(() => (
+      <Streamdown mode="static">{html}</Streamdown>
+    ));
     await tick();
     expect(container.querySelector("kbd")?.textContent).toBe("Ctrl");
   });

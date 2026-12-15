@@ -50,7 +50,7 @@ export function mathText(options?: Options | null | undefined): Construct {
     this: TokenizeContext,
     effects: Effects,
     ok: State,
-    nok: State
+    nok: State,
   ): State {
     const self = this;
     let sizeOpen = 0;

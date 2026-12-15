@@ -581,11 +581,11 @@ const StreamdownWithDefaults = (
     }
     // allSettled: a cancelled animation rejects `finished`, which still ends
     // the drain without an unhandled rejection.
-    void Promise.allSettled(pending.map((animation) => animation.finished)).then(
-      () => {
-        if (token === drain) setRetained(false);
-      },
-    );
+    void Promise.allSettled(
+      pending.map((animation) => animation.finished),
+    ).then(() => {
+      if (token === drain) setRetained(false);
+    });
   });
   let previous: boolean | null = null;
   createEffect(() => {

@@ -37,18 +37,18 @@ const toMarkdown = (table: HTMLElement) =>
 describe("2.8.2 table links (#786)", () => {
   it("should keep a link's address in every export", () => {
     const table = buildTable(
-      '<a href="https://example.com/releases/v1.2.0">Release notes</a>'
+      '<a href="https://example.com/releases/v1.2.0">Release notes</a>',
     );
     const data = extractTableDataFromElement(table);
 
     expect(tableDataToMarkdown(data)).toBe(
-      "| Item | Link |\n| --- | --- |\n| Release | [Release notes](https://example.com/releases/v1.2.0) |"
+      "| Item | Link |\n| --- | --- |\n| Release | [Release notes](https://example.com/releases/v1.2.0) |",
     );
     expect(tableDataToCSV(data)).toBe(
-      "Item,Link\nRelease,[Release notes](https://example.com/releases/v1.2.0)"
+      "Item,Link\nRelease,[Release notes](https://example.com/releases/v1.2.0)",
     );
     expect(tableDataToTSV(data)).toBe(
-      "Item\tLink\nRelease\t[Release notes](https://example.com/releases/v1.2.0)"
+      "Item\tLink\nRelease\t[Release notes](https://example.com/releases/v1.2.0)",
     );
   });
 
@@ -64,10 +64,10 @@ describe("2.8.2 table links (#786)", () => {
     const table = container.querySelector("table") as HTMLTableElement;
 
     expect(table.querySelector("button[data-streamdown='link']")).not.toBe(
-      null
+      null,
     );
     expect(toMarkdown(table)).toBe(
-      "| Item | Link |\n| --- | --- |\n| Release | [Release notes](https://example.com/releases/v1.2.0) |"
+      "| Item | Link |\n| --- | --- |\n| Release | [Release notes](https://example.com/releases/v1.2.0) |",
     );
   });
 
@@ -83,73 +83,73 @@ describe("2.8.2 table links (#786)", () => {
     const table = container.querySelector("table") as HTMLTableElement;
 
     expect(toMarkdown(table)).toBe(
-      "| Item | Link |\n| --- | --- |\n| Release | [Release notes](https://example.com/releases/v1.2.0) |"
+      "| Item | Link |\n| --- | --- |\n| Release | [Release notes](https://example.com/releases/v1.2.0) |",
     );
   });
 
   it("should escape the link text and encode the address", () => {
     const table = buildTable(
-      '<a href="https://example.com/a (1)|b">a | [b] *c*</a>'
+      '<a href="https://example.com/a (1)|b">a | [b] *c*</a>',
     );
 
     expect(toMarkdown(table)).toContain(
-      "| Release | [a \\| \\[b\\] \\*c\\*](https://example.com/a%20%281%29%7Cb) |"
+      "| Release | [a \\| \\[b\\] \\*c\\*](https://example.com/a%20%281%29%7Cb) |",
     );
   });
 
   it("should keep an image inside a link", () => {
     const table = buildTable(
-      '<a href="https://example.com/"><img alt="logo" src="https://example.com/logo.png"></a>'
+      '<a href="https://example.com/"><img alt="logo" src="https://example.com/logo.png"></a>',
     );
 
     expect(toMarkdown(table)).toContain(
-      "| Release | [![logo](https://example.com/logo.png)](https://example.com/) |"
+      "| Release | [![logo](https://example.com/logo.png)](https://example.com/) |",
     );
   });
 
   it("should keep text next to a link escaped", () => {
     const table = buildTable(
-      'see *this* <a href="https://example.com/x">x</a> a|b'
+      'see *this* <a href="https://example.com/x">x</a> a|b',
     );
 
     expect(toMarkdown(table)).toContain(
-      "| Release | see \\*this\\* [x](https://example.com/x) a\\|b |"
+      "| Release | see \\*this\\* [x](https://example.com/x) a\\|b |",
     );
   });
 
   it("should leave an autolink, an incomplete link and an anchor without href as text", () => {
     expect(
       toMarkdown(
-        buildTable('<a href="https://example.com/x">https://example.com/x</a>')
-      )
+        buildTable('<a href="https://example.com/x">https://example.com/x</a>'),
+      ),
     ).toContain("| Release | https://example.com/x |");
     expect(
       toMarkdown(
-        buildTable('<a href="mailto:ada@example.com">ada@example.com</a>')
-      )
+        buildTable('<a href="mailto:ada@example.com">ada@example.com</a>'),
+      ),
     ).toContain("| Release | ada\\@example.com |");
     expect(
       toMarkdown(
-        buildTable('<a href="streamdown:incomplete-link">Release no</a>')
-      )
+        buildTable('<a href="streamdown:incomplete-link">Release no</a>'),
+      ),
     ).toContain("| Release | Release no |");
     expect(toMarkdown(buildTable("<a>anchor</a>"))).toContain(
-      "| Release | anchor |"
+      "| Release | anchor |",
     );
     expect(
       toMarkdown(
-        buildTable('<a href="http://www.example.com/x">www.example.com/x</a>')
-      )
+        buildTable('<a href="http://www.example.com/x">www.example.com/x</a>'),
+      ),
     ).toContain("| Release | www.example.com/x |");
   });
 
   it("should preserve an explicit link when the URL label contains whitespace", () => {
     const table = buildTable(
-      '<a href="https://example.com/two%20words">https://example.com/two words</a>'
+      '<a href="https://example.com/two%20words">https://example.com/two words</a>',
     );
 
     expect(toMarkdown(table)).toContain(
-      "| Release | [https://example.com/two words](https://example.com/two%20words) |"
+      "| Release | [https://example.com/two words](https://example.com/two%20words) |",
     );
   });
 
@@ -166,13 +166,13 @@ describe("2.8.2 table links (#786)", () => {
     const data = extractTableDataFromElement(table);
 
     expect(tableDataToMarkdown(data)).toBe(
-      "| Item | Link |\n| --- | --- |\n| Note | \\![Release](https://example.com/release) |"
+      "| Item | Link |\n| --- | --- |\n| Note | \\![Release](https://example.com/release) |",
     );
     expect(tableDataToCSV(data)).toBe(
-      "Item,Link\nNote,![Release](https://example.com/release)"
+      "Item,Link\nNote,![Release](https://example.com/release)",
     );
     expect(tableDataToTSV(data)).toBe(
-      "Item\tLink\nNote\t![Release](https://example.com/release)"
+      "Item\tLink\nNote\t![Release](https://example.com/release)",
     );
   });
 
@@ -188,7 +188,7 @@ describe("2.8.2 table links (#786)", () => {
     const table = container.querySelector("table") as HTMLTableElement;
 
     expect(toMarkdown(table)).toBe(
-      "| Item | Image |\n| --- | --- |\n| Logo | ![Release](https://example.com/release) |"
+      "| Item | Image |\n| --- | --- |\n| Logo | ![Release](https://example.com/release) |",
     );
   });
 
@@ -203,7 +203,7 @@ describe("2.8.2 table links (#786)", () => {
     const data = extractTableDataFromElement(table);
 
     expect(tableDataToMarkdown(data)).toBe(
-      "| Item | Link |\n| --- | --- |\n| Docs | [/docs](/docs) |"
+      "| Item | Link |\n| --- | --- |\n| Docs | [/docs](/docs) |",
     );
     expect(tableDataToCSV(data)).toBe("Item,Link\nDocs,[/docs](/docs)");
     expect(tableDataToTSV(data)).toBe("Item\tLink\nDocs\t[/docs](/docs)");

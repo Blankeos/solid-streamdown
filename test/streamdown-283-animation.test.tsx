@@ -262,9 +262,7 @@ describe("2.8.2 animation history after clearing content (#619)", () => {
     expect(Math.max(...first)).toBe(60);
 
     const pending = pendingAnimation();
-    stub(container.firstElementChild as HTMLElement, () => [
-      pending.animation,
-    ]);
+    stub(container.firstElementChild as HTMLElement, () => [pending.animation]);
     now += 1200;
     setState({ text: batch, streaming: false });
     await flush();
@@ -307,7 +305,10 @@ describe.each(["word", "char"] as const)(
         const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
         const [text, setText] = createSignal(prefix!);
         const container = mount(() => (
-          <Streamdown animated={{ duration: 250, stagger: 10, sep }} isAnimating>
+          <Streamdown
+            animated={{ duration: 250, stagger: 10, sep }}
+            isAnimating
+          >
             {text()}
           </Streamdown>
         ));
@@ -403,12 +404,9 @@ describe("2.8.2 fenced code animates as one unit (#619)", () => {
       </Streamdown>
     ));
     await flush();
-    const wrapper = codeOf(container)?.closest<HTMLElement>(
-      "[data-sd-animate]",
-    );
-    expect(wrapper?.style.getPropertyValue("--sd-delay") || "0ms").toBe(
-      "0ms",
-    );
+    const wrapper =
+      codeOf(container)?.closest<HTMLElement>("[data-sd-animate]");
+    expect(wrapper?.style.getPropertyValue("--sd-delay") || "0ms").toBe("0ms");
     const words = Array.from(
       container.querySelectorAll<HTMLElement>("p [data-sd-animate]"),
     );
@@ -432,9 +430,7 @@ describe("2.8.2 fenced code animates as one unit (#619)", () => {
     const wrapper = code?.parentElement ?? null;
     expect(wrapper?.getAttribute("data-sd-animate")).not.toBeNull();
     expect(wrapper?.getAttribute("style")).toContain("--sd-duration: 250ms");
-    stub(container.firstElementChild as HTMLElement, () => [
-      pending.animation,
-    ]);
+    stub(container.firstElementChild as HTMLElement, () => [pending.animation]);
 
     setStreaming(false);
     await flush();

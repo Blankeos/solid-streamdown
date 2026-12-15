@@ -43,7 +43,7 @@ function tokenizeMathFenced(
   this: TokenizeContext,
   effects: Effects,
   ok: State,
-  nok: State
+  nok: State,
 ): State {
   const self = this;
   const tail = self.events.at(-1);
@@ -166,7 +166,7 @@ function tokenizeMathFenced(
     return effects.attempt(
       nonLazyContinuation,
       beforeNonLazyContinuation,
-      after
+      after,
     )(code);
   }
 
@@ -177,7 +177,7 @@ function tokenizeMathFenced(
     return effects.attempt(
       { tokenize: tokenizeClosingFence, partial: true },
       after,
-      contentStart
+      contentStart,
     )(code);
   }
 
@@ -191,7 +191,7 @@ function tokenizeMathFenced(
             effects,
             beforeContentChunk,
             types.linePrefix,
-            initialSize + 1
+            initialSize + 1,
           )
         : beforeContentChunk
     )(code);
@@ -209,7 +209,7 @@ function tokenizeMathFenced(
       return effects.attempt(
         nonLazyContinuation,
         beforeNonLazyContinuation,
-        after
+        after,
       )(code);
     }
 
@@ -242,7 +242,7 @@ function tokenizeMathFenced(
     this: TokenizeContext,
     effects: Effects,
     ok: State,
-    nok: State
+    nok: State,
   ): State {
     let size = 0;
 
@@ -254,7 +254,7 @@ function tokenizeMathFenced(
       types.linePrefix,
       self.parser.constructs.disable.null.includes("codeIndented")
         ? undefined
-        : constants.tabSize
+        : constants.tabSize,
     );
 
     /**
@@ -302,7 +302,7 @@ function tokenizeNonLazyContinuation(
   this: TokenizeContext,
   effects: Effects,
   ok: State,
-  nok: State
+  nok: State,
 ): State {
   const self = this;
 

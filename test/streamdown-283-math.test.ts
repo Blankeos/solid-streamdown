@@ -28,7 +28,9 @@ describe("1.1.0 math plugin (#801)", () => {
     if (minor === 19) expect(patch).toBeGreaterThanOrEqual(1);
     // KaTeX 0.18+ prefixed its internal CSS classes; output must match the
     // stylesheet consumers import from the same version.
-    expect(process("$$\nx^2\n$$").html).toContain(katex.renderToString("x^2", { displayMode: true }).slice(0, 40));
+    expect(process("$$\nx^2\n$$").html).toContain(
+      katex.renderToString("x^2", { displayMode: true }).slice(0, 40),
+    );
   });
 
   it("renders inline math with double dollars", () => {

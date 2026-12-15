@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  detectTextDirection,
-  stripFencedCode,
-} from "../src/detect-direction";
+import { detectTextDirection, stripFencedCode } from "../src/detect-direction";
 
 // Streamdown 2.8.3 reference: vercel/streamdown 46bb046 (#815).
 describe("2.8.3 stripFencedCode (#815)", () => {

@@ -152,7 +152,7 @@ const isAutolink = (text: string, href: string): boolean => {
     (candidate) =>
       candidate === href ||
       candidate === decoded ||
-      (target !== undefined && normalizeUrl(candidate) === target)
+      (target !== undefined && normalizeUrl(candidate) === target),
   );
 };
 
@@ -180,11 +180,10 @@ function linkToMarkdown(link: Element): string | undefined {
   // Newlines become spaces (same length, so image offsets still hold), as a
   // <br> would break the link apart.
   const text = inner.text.replace(/\r\n|[\r\n]/g, (match) =>
-    " ".repeat(match.length)
+    " ".repeat(match.length),
   );
   return `[${escapeCellKeepingImages(text, inner.images)}](${encodeImageSrc(href)})`;
 }
-
 
 // Extracts a cell's trimmed text and the offsets of its images in that text.
 const extractCell = (element: Element): CellText => {
