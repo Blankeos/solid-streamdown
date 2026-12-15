@@ -1,12 +1,12 @@
 /**
- * Adapted from Vercel Streamdown 2.7.1.
+ * Adapted from Vercel Streamdown 2.8.3 (@streamdown/math 1.1.0).
  * Copyright 2023 Vercel, Inc.
  * Licensed under Apache-2.0; see LICENSE-STREAMDOWN and ATTRIBUTION.md.
  */
 
-import rehypeKatex from "rehype-katex";
-import remarkMath from "remark-math";
 import type { Pluggable } from "unified";
+import rehypeKatex from "./math-katex/rehype-katex";
+import remarkMath from "./math-katex/remark-math";
 
 /**
  * Plugin for math rendering (KaTeX)

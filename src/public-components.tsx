@@ -108,7 +108,9 @@ const Code: DefaultComponents["code"] = (p) => {
       children: [
         {
           ...code,
-          data: { ...code.data, meta: meta == null ? undefined : String(meta) },
+          data: Object.assign({}, code.data, {
+            meta: meta == null ? undefined : String(meta),
+          }),
         },
       ],
     };
