@@ -37,6 +37,8 @@ const documents = [
   "A costs $5.\n\nB\n\nC costs $6.\n\nD goes on.\n",
   "Inline \\(a\n\nB\n\nC\n\nD **e\n",
   "```sh\n$ npm i\n```\n\nA\n\nB\n\nC $x$ and $$y\n",
+  // remend 1.5.2: emphasis around a streaming link, balanced destinations.
+  "Intro\n\n**see [docs](https://en.wikipedia.org/wiki/Pi_(constant)) now**\n\n*[a](<http://x.com/a)b>)* and ~~[b](http://x.com \"t (1)\")~~\n",
 ];
 
 const chunked = (text: string, seed: number): string[] => {
