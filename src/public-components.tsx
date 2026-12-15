@@ -238,7 +238,7 @@ export const defaultComponents: DefaultComponents = {
       "node",
     ]);
     return (
-      <div {...rest}>
+      <div {...rest} data-streamdown="code-block-wrapper">
         <FenceContext.Provider value={true}>
           {local.children}
         </FenceContext.Provider>

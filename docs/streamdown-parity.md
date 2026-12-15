@@ -125,7 +125,7 @@ Verified against the 2.8.3 port checkout:
 | `bun run test:run`                                        | 662 tests passed across 30 files (plus 1 opt-in benchmark skipped)                                                                                  |
 | `bun run typecheck`, `bun run check:fix`, `bun run build` | Passed                                                                                                                                              |
 | `bun run test:types`                                      | Built-package consumer types passed, including the `exactOptionalPropertyTypes` check and the `/core` entry                                         |
-| `bun run test:browser`                                    | 35 of 35 Chromium tests passed (`long-reveal.spec.ts` now resamples running animations while settling, so a cancelled animation no longer masks it) |
+| `bun run test:browser`                                    | 36 of 36 Chromium tests passed (`long-reveal.spec.ts` now resamples running animations while settling, so a cancelled animation no longer masks it) |
 | `bun run test:hydration`                                  | 1 separate Chromium hydration test passed                                                                                                           |
 | `bun run test:ssr`                                        | Node SSR without browser globals passed, including the built core entry (raw HTML escaped, no `rehype-raw`/`parse5` imports)                        |
 | Gittydocs 0.0.7 build                                     | Not verified for 2.8.3: the cached Gittydocs/Vike build fails on this machine for the unchanged `main` as well                                      |

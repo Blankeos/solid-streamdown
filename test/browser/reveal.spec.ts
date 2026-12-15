@@ -190,3 +190,26 @@ test("Completing mid-reveal lets in-flight characters finish fading, then cleans
   expect(result.remaining).toBe(0);
   expect(result.text?.length).toBeGreaterThan(0);
 });
+
+// A consumer rule such as `[data-sd-animate] { display: inline-block }` (used
+// for transform reveals) must not shrink the animated code block wrapper.
+test("animated code block wrapper stays full width under inline-block reveal CSS", async ({
+  page,
+}) => {
+  await page.goto("http://localhost:5198/test/browser/?reveal");
+  await page.getByRole("button", { name: "Start stream" }).click();
+  const wrapper = page.locator(
+    '[data-streamdown="code-block-wrapper"][data-sd-animate]',
+  );
+  await expect(wrapper).toHaveCount(1);
+  const layout = await wrapper.evaluate((node) => ({
+    display: getComputedStyle(node).display,
+    // Layout widths: the reveal keyframes scale the wrapper while it fades.
+    width: (node as HTMLElement).offsetWidth,
+    // A sibling paragraph spans the root's content box.
+    paragraph:
+      node.parentElement!.querySelector<HTMLElement>(":scope > p")!.offsetWidth,
+  }));
+  expect(layout.display).toBe("block");
+  expect(layout.width).toBe(layout.paragraph);
+});
