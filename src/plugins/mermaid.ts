@@ -1,5 +1,5 @@
 /**
- * Adapted from Vercel Streamdown 2.8.1.
+ * Adapted from Vercel Streamdown 2.8.3 (@streamdown/mermaid 1.0.6).
  * Copyright 2023 Vercel, Inc.
  * Licensed under Apache-2.0; see LICENSE-STREAMDOWN and ATTRIBUTION.md.
  */
@@ -46,6 +46,10 @@ export interface MermaidPluginOptions {
   useMermaidDefaults?: boolean | undefined;
 }
 
+// Mermaid uses a shared singleton, so initialization and the entire async render
+// must run together, even when callers use different plugin instances.
+let renderQueue: Promise<unknown> = Promise.resolve();
+
 /**
  * Create a Mermaid plugin with optional configuration
  */
@@ -63,33 +67,39 @@ export function createMermaidPlugin(
           fontFamily: "monospace",
         }),
   };
-  let initialized = false;
-  let currentConfig: MermaidConfig = { ...defaultConfig, ...options.config };
-
-  const mermaidInstance: MermaidInstance = {
-    initialize(config: MermaidConfig) {
-      currentConfig = { ...defaultConfig, ...options.config, ...config };
-      mermaidLib.initialize(currentConfig);
-      initialized = true;
-    },
-    async render(id: string, source: string) {
-      if (!initialized) {
-        mermaidLib.initialize(currentConfig);
-        initialized = true;
-      }
-      return await mermaidLib.render(id, source);
-    },
-  };
 
   return {
     name: "mermaid",
     type: "diagram",
     language: "mermaid",
     getMermaid(config?: MermaidConfig) {
-      if (config) {
-        mermaidInstance.initialize(config);
-      }
-      return mermaidInstance;
+      // Each view gets its own configuration, including defaults when omitted.
+      let currentConfig: MermaidConfig = {
+        ...defaultConfig,
+        ...options.config,
+        ...config,
+      };
+
+      return {
+        initialize(nextConfig: MermaidConfig) {
+          // Do not mutate the singleton while another view is rendering.
+          currentConfig = {
+            ...defaultConfig,
+            ...options.config,
+            ...nextConfig,
+          };
+        },
+        render(id: string, source: string) {
+          const renderConfig = currentConfig;
+          const result = renderQueue.then(async () => {
+            mermaidLib.initialize(renderConfig);
+            return await mermaidLib.render(id, source);
+          });
+          // A failed render must not prevent subsequent views from rendering.
+          renderQueue = result.catch(() => undefined);
+          return result;
+        },
+      };
     },
   };
 }

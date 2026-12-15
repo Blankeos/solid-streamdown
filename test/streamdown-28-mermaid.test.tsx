@@ -415,12 +415,21 @@ describe("2.8.0 Mermaid fullscreen dialog (#735, #738, #743)", () => {
 });
 
 describe("2.8.0 @streamdown/mermaid native defaults (#730)", () => {
-  const spy = () =>
-    vi.spyOn(mermaidLib, "initialize").mockImplementation(() => undefined);
+  // 1.0.6 (#826): config reaches Mermaid's singleton only when a view renders.
+  const spy = () => {
+    vi.spyOn(mermaidLib, "render").mockResolvedValue({
+      svg: "<svg />",
+      diagramType: "flowchart",
+    });
+    return vi.spyOn(mermaidLib, "initialize").mockImplementation(() => undefined);
+  };
+  const graph = "graph TD; A-->B";
 
-  it("preserves the plugin's theme and font defaults by default", () => {
+  it("preserves the plugin's theme and font defaults by default", async () => {
     const initialize = spy();
-    createMermaidPlugin().getMermaid().initialize({});
+    const view = createMermaidPlugin().getMermaid();
+    view.initialize({});
+    await view.render("native-defaults", graph);
     expect(initialize).toHaveBeenCalledWith(
       expect.objectContaining({
         theme: "default",
@@ -432,11 +441,11 @@ describe("2.8.0 @streamdown/mermaid native defaults (#730)", () => {
     );
   });
 
-  it("omits theme and font when native defaults are enabled", () => {
+  it("omits theme and font when native defaults are enabled", async () => {
     const initialize = spy();
-    createMermaidPlugin({ useMermaidDefaults: true })
-      .getMermaid()
-      .initialize({});
+    const view = createMermaidPlugin({ useMermaidDefaults: true }).getMermaid();
+    view.initialize({});
+    await view.render("native-defaults", graph);
     const config = initialize.mock.calls.at(-1)?.[0];
     expect(config).not.toHaveProperty("theme");
     expect(config).not.toHaveProperty("fontFamily");
@@ -447,25 +456,24 @@ describe("2.8.0 @streamdown/mermaid native defaults (#730)", () => {
     });
   });
 
-  it("allows explicit theme and font overrides in native mode", () => {
+  it("allows explicit theme and font overrides in native mode", async () => {
     const initialize = spy();
-    createMermaidPlugin({
+    const view = createMermaidPlugin({
       useMermaidDefaults: true,
       config: { theme: "dark", fontFamily: "Inter" },
-    })
-      .getMermaid()
-      .initialize({});
+    }).getMermaid();
+    view.initialize({});
+    await view.render("native-defaults", graph);
     expect(initialize).toHaveBeenCalledWith(
       expect.objectContaining({ theme: "dark", fontFamily: "Inter" }),
     );
   });
 
-  it("allows getMermaid config to override native defaults", () => {
+  it("allows getMermaid config to override native defaults", async () => {
     const initialize = spy();
-    createMermaidPlugin({ useMermaidDefaults: true }).getMermaid({
-      theme: "dark",
-      fontFamily: "Inter",
-    });
+    await createMermaidPlugin({ useMermaidDefaults: true })
+      .getMermaid({ theme: "dark", fontFamily: "Inter" })
+      .render("native-overrides", graph);
     expect(initialize).toHaveBeenCalledWith(
       expect.objectContaining({
         theme: "dark",
