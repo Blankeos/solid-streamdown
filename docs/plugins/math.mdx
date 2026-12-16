@@ -13,3 +13,7 @@ const math = createMathPlugin({
 ```
 
 Use display math or inline math accepted by your configured parser. Single-dollar text math is off by default. KaTeX processing is synchronous and can run on the server. Import its CSS explicitly; the renderer does not silently inject the provider's `getStyles` output. Math configuration is trusted application configuration.
+
+## KaTeX version
+
+The math plugin renders math with its own inlined port of `rehype-katex` and its own math syntax, so it renders with KaTeX ≥ 0.19 and needs no dependency overrides. KaTeX 0.18 prefixed its internal CSS classes (for example, `base` becomes `katex-base`), so make sure the stylesheet you import — `import "katex/dist/katex.min.css"` — comes from KaTeX ≥ 0.18, and update any custom selectors that target KaTeX internals.

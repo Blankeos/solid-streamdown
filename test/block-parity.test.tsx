@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createSignal, onCleanup, type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { Streamdown } from "../src/stream-markdown";
+import { Streamdown } from "../src/streamdown";
 import { Block, type BlockProps } from "../src/block";
 import type { Element, Root } from "hast";
 import { useIsCodeFenceIncomplete } from "../src/block-incomplete-context";
@@ -135,13 +135,12 @@ describe("native block rendering", () => {
     const container = mount(() => (
       <Streamdown dir="auto">{source()}</Streamdown>
     ));
-    expect(container.querySelector("div[dir]")?.getAttribute("dir")).toBe(
-      "ltr",
-    );
+    // 2.8.2 (#799): the block's own element carries dir, with no wrapper.
+    const paragraph = container.querySelector("p");
+    expect(paragraph?.getAttribute("dir")).toBe("ltr");
     setSource("English שלום שלום שלום");
-    expect(container.querySelector("div[dir]")?.getAttribute("dir")).toBe(
-      "rtl",
-    );
+    expect(container.querySelector("p")).toBe(paragraph);
+    expect(paragraph?.getAttribute("dir")).toBe("rtl");
   });
 });
 

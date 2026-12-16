@@ -4,11 +4,10 @@
  * Ported from Streamdown 2.8.1 (https://github.com/vercel/streamdown).
  */
 import { decodeNamedCharacterReference } from "decode-named-character-reference";
-import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
-import { harden } from "rehype-harden";
 import remarkGfm from "remark-gfm";
 import type { Pluggable, PluggableList } from "unified";
+import { rehypeHarden } from "./rehype/harden";
 import { remarkCodeMeta } from "./remark/code-meta";
 
 export const CLOBBER_PREFIX = "user-content-";
@@ -142,12 +141,15 @@ export const defaultSanitizeSchema: typeof defaultSchema = {
     code: [...(defaultSchema.attributes?.code ?? []), "metastring"],
   },
 };
-export const defaultRehypePlugins: Record<string, Pluggable> = {
-  raw: rehypeRaw,
+/**
+ * Default rehype plugins without raw HTML, as in Streamdown's `core` entry.
+ * The main entry prepends rehype-raw (see `raw-html.ts`).
+ */
+export const coreDefaultRehypePlugins: Record<string, Pluggable> = {
   sanitize: [rehypeSanitize, defaultSanitizeSchema],
   undoubleClobberPrefix: rehypeUndoubleClobberPrefix,
   harden: [
-    harden,
+    rehypeHarden,
     {
       allowedImagePrefixes: ["*"],
       allowedLinkPrefixes: ["*"],
@@ -157,11 +159,14 @@ export const defaultRehypePlugins: Record<string, Pluggable> = {
     },
   ],
 };
+
+export const coreDefaultRehypePluginsArray = Object.values(
+  coreDefaultRehypePlugins,
+);
 export const defaultRemarkPlugins: Record<string, Pluggable> = {
   gfm: [remarkGfm, {}],
   codeMeta: remarkCodeMeta,
 };
-export const defaultRehypePluginsArray = Object.values(defaultRehypePlugins);
 export const defaultRemarkPluginsArray = Object.values(defaultRemarkPlugins);
 
 /**
@@ -174,17 +179,18 @@ export function resolveRehypePlugins(
   plugins: PluggableList | undefined,
   allowedTags?: Record<string, string[]>,
   undoubleClobberPrefix?: Pluggable,
+  defaults: PluggableList = coreDefaultRehypePluginsArray,
 ): PluggableList {
-  const resolved = resolveDefaultRehypePlugins(plugins, allowedTags);
+  const resolved = resolveDefaultRehypePlugins(plugins, allowedTags, defaults);
   // Raw HTML ids are clobbered per block; the document-wide variant shares
   // them so links in one streaming block still reach targets in another.
   if (
     !undoubleClobberPrefix ||
-    undoubleClobberPrefix === defaultRehypePlugins.undoubleClobberPrefix
+    undoubleClobberPrefix === coreDefaultRehypePlugins.undoubleClobberPrefix
   )
     return resolved;
   return resolved.map((plugin) =>
-    plugin === defaultRehypePlugins.undoubleClobberPrefix
+    plugin === coreDefaultRehypePlugins.undoubleClobberPrefix
       ? undoubleClobberPrefix
       : plugin,
   );
@@ -192,31 +198,31 @@ export function resolveRehypePlugins(
 
 function resolveDefaultRehypePlugins(
   plugins: PluggableList | undefined,
-  allowedTags?: Record<string, string[]>,
+  allowedTags: Record<string, string[]> | undefined,
+  defaults: PluggableList,
 ): PluggableList {
   if (
-    (plugins === undefined || plugins === defaultRehypePluginsArray) &&
+    (plugins === undefined || plugins === defaults) &&
     allowedTags &&
     Object.keys(allowedTags).length
   ) {
-    return [
-      defaultRehypePlugins.raw,
-      [
-        rehypeSanitize,
-        {
-          ...defaultSanitizeSchema,
-          tagNames: [
-            ...(defaultSanitizeSchema.tagNames ?? []),
-            ...Object.keys(allowedTags),
-          ],
-          attributes: { ...defaultSanitizeSchema.attributes, ...allowedTags },
-        },
+    // Extend sanitization with allowedTags. Only works with the default
+    // plugins: a custom sanitize plugin carries its own allowed tags.
+    const extendedSchema = {
+      ...defaultSanitizeSchema,
+      tagNames: [
+        ...(defaultSanitizeSchema.tagNames ?? []),
+        ...Object.keys(allowedTags),
       ],
-      defaultRehypePlugins.undoubleClobberPrefix,
-      defaultRehypePlugins.harden,
-    ];
+      attributes: { ...defaultSanitizeSchema.attributes, ...allowedTags },
+    };
+    return defaults.map((plugin) =>
+      plugin === coreDefaultRehypePlugins.sanitize
+        ? ([rehypeSanitize, extendedSchema] as Pluggable)
+        : plugin,
+    );
   }
-  return plugins ?? defaultRehypePluginsArray;
+  return plugins ?? defaults;
 }
 
 /**
@@ -228,6 +234,6 @@ function resolveDefaultRehypePlugins(
 export function createUndoubleClobberPrefixPlugin(
   ids: ReadonlySet<string>,
 ): Pluggable {
-  if (ids.size === 0) return defaultRehypePlugins.undoubleClobberPrefix;
+  if (ids.size === 0) return coreDefaultRehypePlugins.undoubleClobberPrefix;
   return () => rehypeUndoubleClobberPrefix({ ids });
 }

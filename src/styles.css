@@ -80,6 +80,12 @@
     var(--sd-easing, ease) var(--sd-delay, 0ms) both;
 }
 
+/* The code block fades as one unit through its wrapper. Keep it a full-width
+ * block even when app CSS makes animated hosts inline-block for transforms. */
+[data-streamdown="code-block-wrapper"][data-sd-animate] {
+  display: block;
+}
+
 /* Whitespace shares the preceding token's timing without its transform box.
  * Native inline flow collapses/wraps spaces, including Markdown soft newlines;
  * opacity also prevents underlined links painting spaces ahead of their word. */

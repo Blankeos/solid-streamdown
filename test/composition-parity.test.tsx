@@ -9,7 +9,8 @@ import {
   defaultStreamdownContext,
 } from "../src/streamdown-context";
 import { FeatureContext } from "../src/streamdown-context";
-import { Streamdown, StreamMarkdown } from "../src/stream-markdown";
+import { StreamMarkdown } from "../src/stream-markdown";
+import { Streamdown } from "../src/streamdown";
 import type { CodeHighlighterPlugin } from "../src/plugin-types";
 import { createCn } from "../src/ui-utils";
 

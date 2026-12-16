@@ -10,7 +10,7 @@ import {
 import { Table, TableCopyDropdown, TableDownloadButton } from "../src/table";
 import { Overlay } from "../src/portal";
 import { LinkComponent } from "../src/link";
-import { Streamdown } from "../src/stream-markdown";
+import { Streamdown } from "../src/streamdown";
 let disposers: (() => void)[] = [];
 function mount(ui: () => JSX.Element) {
   const root = document.createElement("div");

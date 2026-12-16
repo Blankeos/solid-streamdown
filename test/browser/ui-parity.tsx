@@ -1,6 +1,6 @@
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
-import { Streamdown } from "../../src/stream-markdown";
+import { Streamdown } from "../../src/streamdown";
 /** Mount from main.tsx when ?ui-parity is present. */
 export function UiParity() {
   const [animating, setAnimating] = createSignal(false);

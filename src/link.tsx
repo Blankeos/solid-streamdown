@@ -94,6 +94,7 @@ export function LinkComponent(p: HostProps<"a">) {
       <button
         ref={trigger}
         type="button"
+        data-href={p.href}
         data-streamdown="link"
         data-incomplete={p.href === "streamdown:incomplete-link"}
         class={`sd-link ${cn("wrap-anywhere font-medium text-primary underline", local.className, local.class)}`}

@@ -1,5 +1,6 @@
 import {
   createContext,
+  createEffect,
   splitProps,
   mergeProps,
   Show,
@@ -108,7 +109,9 @@ const Code: DefaultComponents["code"] = (p) => {
       children: [
         {
           ...code,
-          data: { ...code.data, meta: meta == null ? undefined : String(meta) },
+          data: Object.assign({}, code.data, {
+            meta: meta == null ? undefined : String(meta),
+          }),
         },
       ],
     };
@@ -227,9 +230,38 @@ export const defaultComponents: DefaultComponents = {
       />
     );
   },
-  pre: (p) => (
-    <FenceContext.Provider value={true}>{p.children}</FenceContext.Provider>
-  ),
+  // The wrapper carries the animate plugin's fade for the whole code block:
+  // the code block, Mermaid and raw renderers own their own hosts. It is always
+  // rendered, so settling the animation never remounts the block.
+  pre: (p) => {
+    const [local, rest] = splitProps(p as HostProps<"div">, [
+      "children",
+      "node",
+    ]);
+    let wrapper: HTMLDivElement | undefined;
+    let session: unknown;
+    // A new animation session (a replaced stream) keeps this host mounted, so
+    // CSS would continue the old fade. Rewind it instead of remounting the
+    // code block and its async highlighter.
+    createEffect(() => {
+      const next = (p as Record<string, unknown>)["data-sd-fence-session"];
+      if (session !== undefined && next !== undefined && next !== session)
+        for (const animation of wrapper?.getAnimations?.() ?? [])
+          if (
+            "animationName" in animation &&
+            String(animation.animationName).startsWith("sd-")
+          )
+            animation.currentTime = 0;
+      session = next;
+    });
+    return (
+      <div ref={wrapper} {...rest} data-streamdown="code-block-wrapper">
+        <FenceContext.Provider value={true}>
+          {local.children}
+        </FenceContext.Provider>
+      </div>
+    );
+  },
   code: Code,
   p: Paragraph,
 };

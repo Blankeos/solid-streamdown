@@ -39,6 +39,7 @@ export function ImageComponent(
     "onLoad",
     "onError",
     "ref",
+    "dir",
   ]);
   const [loaded, setLoaded] = createSignal(false),
     [error, setError] = createSignal(false);
@@ -86,6 +87,7 @@ export function ImageComponent(
       <div
         class="sd-image"
         data-streamdown="image-wrapper"
+        dir={local.dir}
         data-incomplete={p.src === INCOMPLETE_IMAGE_PLACEHOLDER || undefined}
       >
         <Show

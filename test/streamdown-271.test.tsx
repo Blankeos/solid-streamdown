@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSignal, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import type { Element, Root, RootContent } from "hast";
-import { Streamdown } from "../src/stream-markdown";
+import { Streamdown } from "../src/streamdown";
 import { FeatureBlock, FeatureContext } from "../src/feature-block";
 import { parseMarkdownIntoBlocks } from "../src/index";
 import { parseMarkdownTree } from "../src/parser";
 import { createAnimatePlugin } from "../src/animate-plugin";
 import { defaultTranslations } from "../src/controls";
-import { defaultRehypePlugins } from "../src/markdown-plugins";
+import { defaultRehypePlugins } from "../src/streamdown";
 import { harden } from "rehype-harden";
 
 const cleanups: (() => void)[] = [];

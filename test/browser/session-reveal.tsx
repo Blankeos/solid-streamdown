@@ -1,6 +1,7 @@
 import { batch, createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { Streamdown, StreamMarkdown } from "../../src/stream-markdown";
+import { StreamMarkdown } from "../../src/stream-markdown";
+import { Streamdown } from "../../src/streamdown";
 import "../../styles.css";
 import "./reveal.css";
 

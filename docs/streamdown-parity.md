@@ -1,12 +1,63 @@
-# React Streamdown 2.8.1 acceptance checklist
+# React Streamdown 2.8.3 acceptance checklist
 
-Exact target: `streamdown@2.8.1`, `vercel/streamdown` reference commit `9e8fb51`
-(plugin packages `@streamdown/cjk@1.0.5`, `@streamdown/code@2.0.1`,
-`@streamdown/math@1.0.4`, `@streamdown/mermaid@1.0.4`, `remend@1.5.1`).
+Exact target: `streamdown@2.8.3`, `vercel/streamdown` reference commit `18addc5`
+(plugin packages `@streamdown/cjk@1.0.7`, `@streamdown/code@2.0.1`,
+`@streamdown/math@1.1.0`, `@streamdown/mermaid@1.0.6`, `remend@1.5.2`).
 Goal: 1:1 functional API/behavior compatibility with native Solid component and
 JSX types, reactive props and owner-based lifecycle. The full functional surface
 is implemented. This checklist distinguishes implementation evidence from final
 verification and is not a declaration of exhaustive performance/security parity.
+
+## 2.8.3 update (2.8.1 -> 2.8.3, reference `9e8fb51` -> `18addc5`)
+
+Ported natively with failing tests first (`test/streamdown-283*.test.ts(x)`,
+`test/detect-direction-283.test.ts`, `test/stream-repair.test.ts`,
+`test/browser/reveal.spec.ts`, `test/browser/ssr-smoke.mjs`,
+`test/typechecks/core.tsx`):
+
+- Mermaid 1.0.6 (#826): each view keeps its own config, and initialization is
+  serialized with rendering across plugin instances, so a permissive
+  `securityLevel` cannot leak into default-configured diagrams.
+- Math 1.1.0 (#801): `rehype-katex`, `remark-math` and the micromark math syntax
+  are inlined (`src/plugins/math-katex/`), so KaTeX moves to `^0.19.1`
+  (GHSA-238p-pmpm-9mq7).
+- remend 1.5.2 (#805, #790): emphasis closes around a streaming link; links with
+  balanced, escaped or `<...>` destinations stay open until their real `)`.
+  The tail-bounded repair corpus covers both.
+- rehype-harden `^1.1.11` (#825) with the incomplete-image placeholder carried
+  through hardening for the default and custom `img` renderers. rehype-harden
+  1.1.10+ also drops `position` and `data` from every node; the native wrapper
+  restores both onto matching hardened nodes, because reveal identity is keyed
+  by source offset (characters otherwise restart on structural rewrites).
+- `detectTextDirection` strips fenced code with a linear scan (#815).
+- CJK `singleTilde` (#812), applied to directly registered `remarkGfm` entries.
+- Table exports keep link addresses (#786), including links behind link safety
+  (`data-href`).
+- Option changes with unchanged Markdown (#758, #820) are pinned for every
+  listed prop in static and streaming modes. The tests exposed a native crash
+  when an option turned a rendered element into text (disallowed or unwrapped):
+  `HastNode` now hands its hosts the last element until its `<Show>` disposes them.
+- `dir` (#799): no `display: contents` wrapper. An explicit `dir` lives on the
+  root; `dir="auto"` puts the detected direction on each block's top-level
+  elements (forwarded to standalone images), and table/image wrappers carry it.
+- Core entry (#814): `@blankeos/solid-streamdown/core` omits `rehype-raw`
+  (checked against the built bundles) and escapes raw HTML unless a plugin
+  registered with `registerRawHtmlPlugin` is passed. Each entry builds its
+  `Streamdown` with an internal `createStreamdown` factory: the entries share
+  build chunks, so defaults must not be module state.
+- Animation (#619): after streaming stops, the reveal drains until the root's
+  finite `sd-*` animations settle (resumed streams, new final content,
+  `animated={false}` and `mode="static"` take over), and fenced code fades as
+  one timeline unit inside an always-rendered wrapper `<div>` (no remount on
+  settle; the `pre` unit carries an unkeyed `data-sd-fence-session`, and the
+  wrapper rewinds its fade when a replaced stream starts a new session).
+
+Already satisfied natively and pinned by tests: one timestamp per render pass
+(`beginPass(now)`), in-flight fades kept across fast updates and partial words,
+replay after clearing content, layout whitespace in list transitions, and
+list-marker/checkbox/image/rule timing. Deliberate deviation: reduced motion
+keeps the existing native `animation: none` (stricter than upstream's
+opacity-only fallback, #803); `docs/animation.mdx` shows the override.
 
 ## 2.8.1 update (2.7.1 -> 2.8.1, reference `4e8cf96` -> `9e8fb51`)
 
@@ -68,17 +119,17 @@ once on mount (no hydration flag re-render in Solid).
 
 ## Verified checks
 
-Verified against the 2.8.1 port checkout:
+Verified against the 2.8.3 port checkout:
 
-| Verification                                              | Result                                                                                                                                                |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run test:run`                                        | 523 tests passed across 22 files (plus 1 opt-in benchmark skipped)                                                                                    |
-| `bun run typecheck`, `bun run check:fix`, `bun run build` | Passed                                                                                                                                                |
-| `bun run test:types`                                      | Built-package consumer types passed, including the `exactOptionalPropertyTypes` check                                                                 |
-| `bun run test:browser`                                    | 34 of 34 Chromium tests passed (`long-reveal.spec.ts` ages characters by rendered frames and checks settled characters never regress below opacity 1) |
-| `bun run test:hydration`                                  | 1 separate Chromium hydration test passed                                                                                                             |
-| `bun run test:ssr`                                        | Node SSR without browser globals passed                                                                                                               |
-| Gittydocs 0.0.7 build                                     | 30 static routes, 30 Markdown exports and `/llms.txt`                                                                                                 |
+| Verification                                              | Result                                                                                                                                              |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run test:run`                                        | 663 tests passed across 30 files (plus 1 opt-in benchmark skipped)                                                                                  |
+| `bun run typecheck`, `bun run check:fix`, `bun run build` | Passed                                                                                                                                              |
+| `bun run test:types`                                      | Built-package consumer types passed, including the `exactOptionalPropertyTypes` check and the `/core` entry                                         |
+| `bun run test:browser`                                    | 37 of 37 Chromium tests passed (`long-reveal.spec.ts` now resamples running animations while settling, so a cancelled animation no longer masks it) |
+| `bun run test:hydration`                                  | 1 separate Chromium hydration test passed                                                                                                           |
+| `bun run test:ssr`                                        | Node SSR without browser globals passed, including the built core entry (raw HTML escaped, no `rehype-raw`/`parse5` imports)                        |
+| Gittydocs 0.0.7 build                                     | Not verified for 2.8.3: the cached Gittydocs/Vike build fails on this machine for the unchanged `main` as well                                      |
 
 The 2.8.1 Gittydocs 0.0.7 build produced 30 static routes, 30 Markdown exports
 and `/llms.txt`; the configuration export retains all 42 `StreamdownProps`

@@ -135,3 +135,81 @@ test("Custom reveal honors reduced motion during streaming", async ({
   expect(await check()).toMatchObject({ animated: 0, invisible: 0 });
   await expectReport(page);
 });
+
+// Streamdown 2.8.2 (#619): when streaming stops, characters still fading keep
+// their running animation instead of popping to full opacity; the wrappers are
+// removed only after the browser reports those animations finished.
+test("Completing mid-reveal lets in-flight characters finish fading, then cleans up", async ({
+  page,
+}) => {
+  await page.goto("http://localhost:5198/test/browser/?reveal");
+  const result = await page.evaluate(async () => {
+    const frame = () =>
+      new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const [start, complete] = document.querySelectorAll("button");
+    (start as HTMLButtonElement).click();
+    const root = document.querySelector(".reveal")!;
+    const fading = () =>
+      Array.from(root.querySelectorAll("[data-sd-animate]")).filter((node) => {
+        const opacity = Number(getComputedStyle(node).opacity);
+        return opacity < 1;
+      });
+    // Wait until some characters are mid-fade.
+    while (fading().length === 0) await frame();
+    const inFlight = fading()[0]!;
+    const animation = inFlight.getAnimations()[0]!;
+    (complete as HTMLButtonElement).click();
+    await frame();
+    const afterStop = {
+      spans: root.querySelectorAll("[data-sd-animate]").length,
+      sameNode: inFlight.isConnected,
+      sameAnimation: inFlight.getAnimations()[0] === animation,
+      opacity: Number(getComputedStyle(inFlight).opacity),
+    };
+    await Promise.race([
+      animation.finished,
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]);
+    // Cleanup follows the last animation, not a fixed timeout.
+    const deadline = performance.now() + 5000;
+    while (
+      root.querySelector("[data-sd-animate]") &&
+      performance.now() < deadline
+    )
+      await frame();
+    return {
+      afterStop,
+      remaining: root.querySelectorAll("[data-sd-animate]").length,
+      text: root.textContent,
+    };
+  });
+  expect(result.afterStop.spans).toBeGreaterThan(0);
+  expect(result.afterStop.sameNode).toBe(true);
+  expect(result.afterStop.sameAnimation).toBe(true);
+  expect(result.afterStop.opacity).toBeLessThan(1);
+  expect(result.remaining).toBe(0);
+  expect(result.text?.length).toBeGreaterThan(0);
+});
+
+// A consumer rule such as `[data-sd-animate] { display: inline-block }` (used
+// for transform reveals) must not shrink the animated code block wrapper.
+test("animated code block wrapper stays full width under inline-block reveal CSS", async ({
+  page,
+}) => {
+  await page.goto("http://localhost:5198/test/browser/?reveal");
+  await page.getByRole("button", { name: "Start stream" }).click();
+  const wrapper = page.locator(
+    '[data-streamdown="code-block-wrapper"][data-sd-animate]',
+  );
+  await expect(wrapper).toHaveCount(1);
+  const layout = await wrapper.evaluate((node) => ({
+    display: getComputedStyle(node).display,
+    // Layout widths: the reveal keyframes scale the wrapper while it fades.
+    width: (node as HTMLElement).offsetWidth,
+    // A sibling paragraph spans the root's content box.
+    paragraph:
+      node.parentElement!.querySelector<HTMLElement>(":scope > p")!.offsetWidth,
+  }));
+  expect(layout.display).toBe("block");
+  expect(layout.width).toBe(layout.paragraph);
+});

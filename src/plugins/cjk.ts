@@ -32,7 +32,24 @@ export interface CjkPlugin {
    * (e.g., remark-cjk-friendly which modifies emphasis handling)
    */
   remarkPluginsBefore: Pluggable[];
+  /**
+   * Explicit single-tilde setting passed to `createCjkPlugin`.
+   * `false` leaves `~text~` literal while `~~text~~` still renders as
+   * strikethrough. Omitted when the factory uses the default behavior.
+   */
+  singleTilde?: boolean | undefined;
   type: "cjk";
+}
+
+/**
+ * Options for creating a CJK plugin
+ */
+export interface CjkPluginOptions {
+  /**
+   * Enable single tilde for strikethrough (~...~)
+   * @default true
+   */
+  singleTilde?: boolean | undefined;
 }
 
 // CJK punctuation characters that should not be part of autolinks
@@ -207,9 +224,11 @@ const remarkCjkAutolinkBoundary: Plugin<[], Root> = () => (tree) => {
 };
 
 /**
- * Create a CJK plugin
+ * Create a CJK plugin with optional configuration
  */
-export function createCjkPlugin(): CjkPlugin {
+export function createCjkPlugin(options: CjkPluginOptions = {}): CjkPlugin {
+  const { singleTilde } = options;
+
   // Plugins that must run BEFORE remarkGfm
   // remark-cjk-friendly modifies emphasis handling and must come before GFM
   const remarkPluginsBefore: Pluggable[] = [remarkCjkFriendly];
@@ -219,7 +238,9 @@ export function createCjkPlugin(): CjkPlugin {
   // - remarkCjkFriendlyGfmStrikethrough enhances GFM strikethrough
   const remarkPluginsAfter: Pluggable[] = [
     remarkCjkAutolinkBoundary,
-    remarkCjkFriendlyGfmStrikethrough,
+    singleTilde === undefined
+      ? remarkCjkFriendlyGfmStrikethrough
+      : [remarkCjkFriendlyGfmStrikethrough, { singleTilde }],
   ];
 
   // Combined array for backwards compatibility
@@ -234,6 +255,7 @@ export function createCjkPlugin(): CjkPlugin {
     remarkPluginsBefore,
     remarkPluginsAfter,
     remarkPlugins,
+    ...(singleTilde === undefined ? {} : { singleTilde }),
   };
 }
 

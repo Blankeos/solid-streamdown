@@ -7,7 +7,7 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import remend from "remend";
-import { Streamdown } from "../src/stream-markdown";
+import { Streamdown } from "../src/streamdown";
 import { detectTextDirection } from "../src/detect-direction";
 import { createCn } from "../src/ui-utils";
 import { defaultComponents } from "../src/public-components";

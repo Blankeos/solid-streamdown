@@ -201,8 +201,12 @@ const WHITESPACE_ONLY_RE = /^\s+$/;
 
 /** Subtrees whose layout must not be disturbed by word spans. Inline `code` animates. */
 const SKIP_TAGS = new Set(["pre", "svg", "math", "annotation"]);
-/** Void elements with no text that still fade in. */
-const VOID_ANIMATE_TAGS = new Set(["img", "hr"]);
+/**
+ * Elements that fade in as one unit. Images and rules have no text; a code
+ * fence reserves one slot without touching its syntax-highlighting spans, so
+ * growing it cannot restart its fade or shift the following text's offsets.
+ */
+const VOID_ANIMATE_TAGS = new Set(["img", "hr", "pre"]);
 
 const isElement = (node: unknown): node is Element =>
   typeof node === "object" &&
@@ -597,6 +601,15 @@ export function createAnimatePlugin(
           offset,
         );
         (node as Element).properties["data-sd-key"] = identity;
+        // A code block is a semantic host with async highlighting: a new
+        // session must not remount it. Its wrapper restarts the fade itself
+        // when this (unkeyed) session changes.
+        if ((node as Element).tagName === "pre") {
+          const properties = (node as Element).properties;
+          properties["data-sd-fence-session"] =
+            properties["data-sd-animation-session"];
+          delete properties["data-sd-animation-session"];
+        }
         continue;
       }
       const textNode = node as Text;

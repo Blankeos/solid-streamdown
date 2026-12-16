@@ -334,6 +334,7 @@ export function Table(
     "class",
     "node",
     "children",
+    "dir",
   ]);
   const [full, setFull] = createSignal(false);
   let trigger: HTMLButtonElement | undefined;
@@ -346,7 +347,7 @@ export function Table(
     onCleanup(() => home.appendChild(table));
   };
   return (
-    <div class="sd-block" data-streamdown="table-wrapper">
+    <div class="sd-block" data-streamdown="table-wrapper" dir={local.dir}>
       <Show when={p.showControls}>
         <div class="sd-controls">
           <Show when={p.showCopy !== false}>

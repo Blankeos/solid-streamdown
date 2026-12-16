@@ -349,7 +349,16 @@ interface HastNodeProps {
  */
 const HastNode: Component<HastNodeProps> = (props) => {
   const node = () => props.node();
-  const element = () => node() as Element;
+  // A slot can turn from an element into text when options change while the
+  // Markdown does not (an element is disallowed or unwrapped). Hosts below the
+  // <Show> may re-run before it disposes them, so they keep the last element.
+  const element = createMemo<Element>(
+    (previous) => {
+      const current = node();
+      return isElementNode(current) ? (current as Element) : previous;
+    },
+    undefined as unknown as Element,
+  );
   const textValue = () => (node() as Text).value;
   return (
     <Show when={isElementNode(node())} fallback={textValue()}>
