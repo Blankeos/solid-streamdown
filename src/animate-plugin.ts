@@ -602,9 +602,14 @@ export function createAnimatePlugin(
         );
         (node as Element).properties["data-sd-key"] = identity;
         // A code block is a semantic host with async highlighting: a new
-        // session must not remount it (its wrapper simply restarts styling).
-        if ((node as Element).tagName === "pre")
-          delete (node as Element).properties["data-sd-animation-session"];
+        // session must not remount it. Its wrapper restarts the fade itself
+        // when this (unkeyed) session changes.
+        if ((node as Element).tagName === "pre") {
+          const properties = (node as Element).properties;
+          properties["data-sd-fence-session"] =
+            properties["data-sd-animation-session"];
+          delete properties["data-sd-animation-session"];
+        }
         continue;
       }
       const textNode = node as Text;

@@ -49,7 +49,8 @@ Ported natively with failing tests first (`test/streamdown-283*.test.ts(x)`,
   finite `sd-*` animations settle (resumed streams, new final content,
   `animated={false}` and `mode="static"` take over), and fenced code fades as
   one timeline unit inside an always-rendered wrapper `<div>` (no remount on
-  settle; the `pre` unit carries no session key).
+  settle; the `pre` unit carries an unkeyed `data-sd-fence-session`, and the
+  wrapper rewinds its fade when a replaced stream starts a new session).
 
 Already satisfied natively and pinned by tests: one timestamp per render pass
 (`beginPass(now)`), in-flight fades kept across fast updates and partial words,
@@ -122,10 +123,10 @@ Verified against the 2.8.3 port checkout:
 
 | Verification                                              | Result                                                                                                                                              |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run test:run`                                        | 662 tests passed across 30 files (plus 1 opt-in benchmark skipped)                                                                                  |
+| `bun run test:run`                                        | 663 tests passed across 30 files (plus 1 opt-in benchmark skipped)                                                                                  |
 | `bun run typecheck`, `bun run check:fix`, `bun run build` | Passed                                                                                                                                              |
 | `bun run test:types`                                      | Built-package consumer types passed, including the `exactOptionalPropertyTypes` check and the `/core` entry                                         |
-| `bun run test:browser`                                    | 36 of 36 Chromium tests passed (`long-reveal.spec.ts` now resamples running animations while settling, so a cancelled animation no longer masks it) |
+| `bun run test:browser`                                    | 37 of 37 Chromium tests passed (`long-reveal.spec.ts` now resamples running animations while settling, so a cancelled animation no longer masks it) |
 | `bun run test:hydration`                                  | 1 separate Chromium hydration test passed                                                                                                           |
 | `bun run test:ssr`                                        | Node SSR without browser globals passed, including the built core entry (raw HTML escaped, no `rehype-raw`/`parse5` imports)                        |
 | Gittydocs 0.0.7 build                                     | Not verified for 2.8.3: the cached Gittydocs/Vike build fails on this machine for the unchanged `main` as well                                      |

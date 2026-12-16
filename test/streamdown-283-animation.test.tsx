@@ -396,6 +396,32 @@ describe("2.8.2 fenced code animates as one unit (#619)", () => {
     expect(code?.textContent).toContain("const y = 2");
   });
 
+  it("gives a replaced stream's fence a new unkeyed session, without remounting it", async () => {
+    const [text, setText] = createSignal("```js\nconst first = 1;\n```");
+    const container = mount(() => (
+      <Streamdown animated isAnimating>
+        {text()}
+      </Streamdown>
+    ));
+    await flush();
+    const wrapper = container.querySelector(
+      '[data-streamdown="code-block-wrapper"]',
+    );
+    const code = codeOf(container);
+    const first = wrapper?.getAttribute("data-sd-fence-session");
+    expect(first).toBeTruthy();
+    // Keyed sessions remount their host; the fence must not be keyed.
+    expect(wrapper?.hasAttribute("data-sd-animation-session")).toBe(false);
+
+    setText("```js\nconst second = 2;\n```");
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(
+      container.querySelector('[data-streamdown="code-block-wrapper"]'),
+    ).toBe(wrapper);
+    expect(codeOf(container)).toBe(code);
+    expect(wrapper?.getAttribute("data-sd-fence-session")).not.toBe(first);
+  });
+
   it("reserves one timeline slot, so following text cascades after the fence", async () => {
     vi.spyOn(performance, "now").mockReturnValue(1000);
     const container = mount(() => (

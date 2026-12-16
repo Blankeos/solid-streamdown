@@ -1,5 +1,6 @@
 import {
   createContext,
+  createEffect,
   splitProps,
   mergeProps,
   Show,
@@ -237,8 +238,24 @@ export const defaultComponents: DefaultComponents = {
       "children",
       "node",
     ]);
+    let wrapper: HTMLDivElement | undefined;
+    let session: unknown;
+    // A new animation session (a replaced stream) keeps this host mounted, so
+    // CSS would continue the old fade. Rewind it instead of remounting the
+    // code block and its async highlighter.
+    createEffect(() => {
+      const next = (p as Record<string, unknown>)["data-sd-fence-session"];
+      if (session !== undefined && next !== undefined && next !== session)
+        for (const animation of wrapper?.getAnimations?.() ?? [])
+          if (
+            "animationName" in animation &&
+            String(animation.animationName).startsWith("sd-")
+          )
+            animation.currentTime = 0;
+      session = next;
+    });
     return (
-      <div {...rest} data-streamdown="code-block-wrapper">
+      <div ref={wrapper} {...rest} data-streamdown="code-block-wrapper">
         <FenceContext.Provider value={true}>
           {local.children}
         </FenceContext.Provider>
