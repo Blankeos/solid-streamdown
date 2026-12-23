@@ -83,7 +83,7 @@ describe("2.8.4 image download (#856)", () => {
   it("still saves the image when the response is ok", async () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(new Blob(["image data"], { type: "image/png" }), {
+      new Response("image data", {
         status: 200,
         headers: { "Content-Type": "image/png" },
       }),
