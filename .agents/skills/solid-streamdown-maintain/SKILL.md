@@ -65,7 +65,7 @@ The verified browser baseline includes 12 whitespace tests. See `docs/streamdown
 
 ## Docs and integration
 
-Docs are `.mdx` plus `docs/gittydocs.jsonc`, using published Gittydocs **0.0.7**. No hand-built app, domain invention or deployment without authorization. `bun run docs:dev` and `bun run docs:build` wrap the pinned CLI. The build writes ignored `.docs-dist/`, outside published `dist/`; `bunx gittydocs@0.0.7 build ./docs --out /tmp/solid-streamdown-docs-v7` is an isolated-output alternative. Use the published runtime rather than a local framework link.
+Docs are `.mdx` plus `docs/gittydocs.jsonc`, using published Gittydocs **0.0.9**. No hand-built app, domain invention or deployment without authorization. `bun run docs:dev` and `bun run docs:build` wrap the pinned CLI. The build writes ignored `.docs-dist/`, outside published `dist/`; `bunx gittydocs@0.0.9 build ./docs --out /tmp/solid-streamdown-docs-v9` is an isolated-output alternative. Use the published runtime rather than a local framework link.
 
 The official Gittydocs docs are the authority; if live cached docs lag, consult the official source docs (currently `/Users/carlo/Desktop/projects/gittydocs/docs`). Read `components/tabs.mdx`, `components/type-table.mdx` and `components/auto-type-table.mdx` before changing those elements. `Tabs`, `Tab` and `TypeTable` are import-free. Use string `items` with matching `Tab value`s; package-manager groups share `groupId="package-manager" persist` and meaningful accessible `label`s. Keep blank lines around Markdown in each panel. Show standard npm/pnpm/Bun registry installation commands for the active branch's package name. Library development scripts require Bun.
 

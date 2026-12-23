@@ -129,7 +129,7 @@ Verified against the 2.8.3 port checkout:
 | `bun run test:browser`                                    | 37 of 37 Chromium tests passed (`long-reveal.spec.ts` now resamples running animations while settling, so a cancelled animation no longer masks it) |
 | `bun run test:hydration`                                  | 1 separate Chromium hydration test passed                                                                                                           |
 | `bun run test:ssr`                                        | Node SSR without browser globals passed, including the built core entry (raw HTML escaped, no `rehype-raw`/`parse5` imports)                        |
-| Gittydocs 0.0.7 build                                     | Not verified for 2.8.3: the cached Gittydocs/Vike build fails on this machine for the unchanged `main` as well                                      |
+| Gittydocs 0.0.9 build                                     | Passed against the Vike 0.5 fix (Blankeos/gittydocs#13): 30 static routes and `/llms.txt`                                                           |
 
 The 2.8.1 Gittydocs 0.0.7 build produced 30 static routes, 30 Markdown exports
 and `/llms.txt`; the configuration export retains all 42 `StreamdownProps`
