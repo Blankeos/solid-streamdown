@@ -33,13 +33,17 @@ import { Dynamic, isServer } from "solid-js/web";
 import { prepareMarkdown } from "./parser";
 import { Block, normalizeHtmlIndentation, type BlockProps } from "./block";
 import { rehypeBlockDirection } from "./block-direction";
-import { detectTextDirection } from "./detect-direction";
+import {
+  detectStreamingTextDirection,
+  detectTextDirection,
+} from "./detect-direction";
 import { hasIncompleteCodeFence, hasTable } from "./incomplete-code-utils";
 import {
   hasFootnoteDefinition,
   hasFootnoteReference,
   hasLinkDefinition,
   parseMarkdownIntoBlocks,
+  splitDocumentBlocks,
 } from "./utils/parse-blocks";
 import {
   advanceStableLength,
@@ -50,10 +54,29 @@ import type { ParseOptions } from "./parser";
 import { defaultComponents } from "./public-components";
 import { createCn } from "./ui-utils";
 import { defaultStreamdownContext } from "./streamdown-context";
+import { createUrlPolicy } from "./mermaid-url-policy";
 import {
   collectRawHtmlIds,
   createUndoubleClobberPrefixPlugin,
 } from "./markdown-plugins";
+
+/**
+ * Split a document tree into one root per block, by each top-level node's
+ * source start. Positionless nodes (inter-block newlines, the footnote
+ * section) stay with the preceding node so the rendered order is unchanged.
+ */
+const sliceDocumentTree = (tree: Root, offsets: number[]): Root[] => {
+  const roots = offsets.map((): Root => ({ type: "root", children: [] }));
+  let slot = 0;
+  for (const child of tree.children) {
+    const start = child.position?.start.offset;
+    if (start !== undefined) {
+      while (slot + 1 < offsets.length && offsets[slot + 1]! <= start) slot++;
+    }
+    roots[slot]?.children.push(child);
+  }
+  return roots;
+};
 
 const normalizeAnimatedKey = (animated: AnimatedProp | undefined): string => {
   if (animated === true) {
@@ -405,6 +428,23 @@ const StreamdownWithDefaults = (
   // of the message is repaired. It is checked against each input, so an edit,
   // reset or new remend options repairs the whole message again.
   let streamRepair: StreamRepairState | null = null;
+  // The CJK plugin ends bare URLs at CJK punctuation, so repair must too.
+  // Pending inline markers are only held while streaming, so the last render
+  // reveals any trailing marker that turned out to be literal. Memoized so
+  // repairStream keeps its state while the options are unchanged.
+  const remendOptions = createMemo(() => {
+    const options = props.remend;
+    const cjkBoundary =
+      !!props.plugins?.cjk && options?.cjkAutolinkBoundary === undefined;
+    if (!(cjkBoundary || options?.pendingInlineMarkers)) return options;
+    return {
+      ...options,
+      ...(cjkBoundary && { cjkAutolinkBoundary: true }),
+      ...(options?.pendingInlineMarkers && {
+        pendingInlineMarkers: !!active(),
+      }),
+    };
+  });
   const prepared = createMemo(() => {
     const value = source();
     const repair = props.mode !== "static" && !!props.parseIncompleteMarkdown;
@@ -416,13 +456,13 @@ const StreamdownWithDefaults = (
       !props.literalTagContent?.length &&
       !Object.keys(props.allowedTags ?? {}).length;
     if (canRepairTail) {
-      streamRepair = repairStream(streamRepair, value, props.remend);
+      streamRepair = repairStream(streamRepair, value, remendOptions());
       return streamRepair.repaired;
     }
     streamRepair = null;
     return prepareMarkdown(value, {
       isStreaming: repair,
-      remend: props.remend,
+      remend: remendOptions(),
       allowedTags: props.allowedTags,
       literalTagContent: props.literalTagContent,
     });
@@ -439,8 +479,22 @@ const StreamdownWithDefaults = (
       hasFootnoteDefinition(value)
     );
   });
+  // With the default renderer, a document-dependent message keeps its block
+  // split and each block renders its slice of one document tree, so a late
+  // definition does not remount (or reset the scroll of) earlier code and
+  // tables. A custom BlockComponent or normalized HTML indentation needs the
+  // whole message as one block's content.
+  const sliceDocument = createMemo(
+    () =>
+      documentDependent() &&
+      !props.parseMarkdownIntoBlocksFn &&
+      !props.normalizeHtmlIndentation &&
+      !prepared().includes("\r") &&
+      (props.BlockComponent ?? Block) === Block,
+  );
   const blocks = createMemo(() => {
     if (props.mode === "static") return [prepared()];
+    if (sliceDocument()) return splitDocumentBlocks(prepared());
     if (documentDependent() && !props.parseMarkdownIntoBlocksFn)
       return [prepared()];
     const parsed = (props.parseMarkdownIntoBlocksFn ?? parseMarkdownIntoBlocks)(
@@ -496,6 +550,11 @@ const StreamdownWithDefaults = (
     disableAutolinkProtocols: props.disableAutolinkProtocols,
     undoubleClobberPrefix: undoubleClobberPrefix(),
   }));
+  const documentSlices = createMemo(() =>
+    props.mode !== "static" && sliceDocument()
+      ? sliceDocumentTree(parseMarkdownTree(prepared(), options()), offsets())
+      : undefined,
+  );
   // Builtin, explicit, inlineCode and fallback precedence belongs to HastRoot.
   // Keep its explicit map unchanged: proxying every absent tag would override
   // builtin components rather than fill genuinely missing entries.
@@ -640,9 +699,17 @@ const StreamdownWithDefaults = (
     host?.removeAttribute("data-sd-caret");
     host?.removeAttribute("data-sd-caret-hidden");
   });
+  const urlPolicy = createUrlPolicy(
+    () => props.rehypePlugins ?? defaultRehypePlugins,
+    () => props.urlTransform,
+    () => props.mermaid?.unsecureRawMermaidRender,
+  );
   return (
     <FeatureContext.Provider
       value={mergeProps(props, {
+        get urlPolicy() {
+          return urlPolicy();
+        },
         get shikiTheme() {
           return (
             input.shikiTheme ??
@@ -688,14 +755,18 @@ const StreamdownWithDefaults = (
                 }
                 isIncomplete={incompleteBlocks()[index]}
                 // An explicit dir lives on the root and blocks inherit it;
-                // "auto" resolves per block.
+                // "auto" resolves per block. The block still streaming keeps
+                // its first strong character's direction until it finishes.
                 dir={
                   props.dir === "auto"
-                    ? detectTextDirection(content())
+                    ? active() && index === pass().length - 1
+                      ? detectStreamingTextDirection(content())
+                      : detectTextDirection(content())
                     : undefined
                 }
                 parseOptions={options()}
                 sourceOffset={offsets()[index]}
+                documentTree={documentSlices()?.[index]}
                 animatePlugin={animateFor()}
               />
             )}

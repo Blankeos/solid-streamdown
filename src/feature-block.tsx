@@ -21,6 +21,8 @@ import {
   CodeBlockDownloadButton,
 } from "./code-block";
 import { MermaidControls, MermaidDiagram, sanitizeMermaid } from "./mermaid";
+import type { UrlPolicy } from "./mermaid-harden";
+import { renderMermaid } from "./mermaid-render";
 import { RawCodeBlock } from "./raw-code-block";
 import { control, useCn, type HostProps } from "./ui-utils";
 
@@ -105,10 +107,12 @@ export function FeatureBlock(props: {
   type Request = {
     plugin: NonNullable<ReturnType<typeof diagram>>;
     config: import("./plugin-types").MermaidConfig | undefined;
+    urlPolicy: UrlPolicy | undefined;
     code: string;
     revision: number;
   };
   let pending: Request | undefined;
+  let renderedPolicy: UrlPolicy | undefined = untrack(() => context.urlPolicy);
   onCleanup(() => {
     disposed = true;
     pending = undefined;
@@ -170,26 +174,24 @@ export function FeatureBlock(props: {
         const started = performance.now();
         let success = false;
         try {
-          const result = await request.plugin
-            .getMermaid(request.config)
-            .render(`sd-mermaid-${++mermaidRenderId}`, request.code);
+          const result = await renderMermaid({
+            chart: request.code,
+            config: request.config,
+            id: `sd-mermaid-${++mermaidRenderId}`,
+            plugin: request.plugin,
+            urlPolicy: request.urlPolicy,
+          });
           if (disposed) return;
           // A successful intermediate layout is useful while the next request runs.
-          // A changed plugin/config must never install old executable bindings.
+          // A changed plugin/config/URL policy must never install old output.
           if (
             request.plugin === untrack(diagram) &&
-            request.config === context.mermaid?.config
+            request.config === context.mermaid?.config &&
+            request.urlPolicy === context.urlPolicy
           ) {
             batch(() => {
               setSvg(sanitizeMermaid(result.svg));
-              setBinding(
-                () =>
-                  (
-                    result as {
-                      bindFunctions?: (el: globalThis.Element) => void;
-                    }
-                  ).bindFunctions,
-              );
+              setBinding(() => result.bindFunctions);
               setError("");
             });
             success = true;
@@ -202,6 +204,7 @@ export function FeatureBlock(props: {
           if (
             !disposed &&
             request.revision === revision &&
+            request.urlPolicy === context.urlPolicy &&
             !untrack(isIncomplete)
           )
             batch(() => {
@@ -240,6 +243,7 @@ export function FeatureBlock(props: {
     const code = chart();
     const plugin = diagram();
     const config = context.mermaid?.config;
+    const urlPolicy = context.urlPolicy;
     const incomplete = isIncomplete();
     const visible = ready();
     const custom = renderer();
@@ -252,7 +256,13 @@ export function FeatureBlock(props: {
       setError("");
       return;
     }
-    pending = { plugin, config, code, revision };
+    // A diagram rendered under another URL policy must not stay on screen.
+    if (urlPolicy !== renderedPolicy) {
+      renderedPolicy = urlPolicy;
+      setSvg("");
+      setBinding(undefined);
+    }
+    pending = { plugin, config, urlPolicy, code, revision };
     setError("");
     setErrorCause(undefined);
     if (!incomplete) wake?.();
@@ -375,6 +385,44 @@ export function FeatureBlock(props: {
                     </Show>
                   }
                 >
+                  {/* The chart changed to an invalid one; keep the last valid
+                      diagram below but flag that it no longer matches the
+                      current source */}
+                  <Show when={error()}>
+                    <Show
+                      when={context.mermaid?.errorComponent}
+                      fallback={
+                        <div
+                          role="alert"
+                          class={cn("mb-2 shrink-0 rounded-md bg-red-50 p-2")}
+                        >
+                          <p class={cn("font-mono text-red-700 text-xs")}>
+                            Mermaid Error: {error()}
+                          </p>
+                          <button
+                            class={cn(
+                              "mt-1 cursor-pointer text-red-600 text-xs underline",
+                            )}
+                            onClick={() => setRetry((value) => value + 1)}
+                            type="button"
+                          >
+                            Retry
+                          </button>
+                        </div>
+                      }
+                    >
+                      {(ErrorComponent) => (
+                        <Dynamic
+                          component={ErrorComponent()}
+                          cause={errorCause()}
+                          chart={source().code}
+                          error={error()}
+                          hasFallback={true}
+                          retry={() => setRetry((value) => value + 1)}
+                        />
+                      )}
+                    </Show>
+                  </Show>
                   <MermaidDiagram
                     chart={source().code}
                     svg={svg()}
@@ -420,6 +468,7 @@ export function FeatureBlock(props: {
                         cause={errorCause()}
                         chart={source().code}
                         error={error()}
+                        hasFallback={false}
                         retry={() => setRetry((value) => value + 1)}
                       />
                     )}

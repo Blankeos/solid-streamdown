@@ -8,3 +8,20 @@ For direct `Streamdown`, stop appending text and set `isAnimating` to false when
 For `createMarkdownStream`, call `end()` on completion. `reset()` clears accumulated content and prepares reuse. Transport cancellation remains application-owned. Async highlighting or Mermaid tasks may already be running; the renderer must invalidate stale results rather than assuming the provider supports abort.
 
 Dispose components normally when leaving a view. Timers, listeners, portals and stream-reveal ownership must be cleaned up on disposal.
+
+## Holding pending emphasis markers
+
+To avoid a flash of raw emphasis markers before their text arrives, enable
+`remend={{ pendingInlineMarkers: true }}` and set `isAnimating` to your stream's
+running state. For example, `my name is **` holds the trailing markers until the
+next token arrives. Streamdown reveals any remaining literal markers when
+`isAnimating` becomes `false`, including when a stream is stopped.
+
+This option defaults to `false` because a trailing marker is ambiguous. It only
+holds whitespace-delimited inline emphasis openers; it does not buffer arbitrary
+Markdown, links, code fences, or mathematical expressions. When calling `remend`
+directly, turn the option off for the final render.
+
+With `plugins={{ cjk }}`, Streamdown also sets remend's `cjkAutolinkBoundary`
+(unless you set it yourself), so bare URLs end at CJK punctuation while
+streaming, as the CJK plugin renders them.

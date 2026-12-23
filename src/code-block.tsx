@@ -1,5 +1,5 @@
 /**
- * Adapted from Vercel Streamdown 2.8.1.
+ * Adapted from Vercel Streamdown 2.8.4.
  * Copyright 2023 Vercel, Inc.
  * Licensed under Apache-2.0; see LICENSE-STREAMDOWN and ATTRIBUTION.md.
  */
@@ -12,7 +12,11 @@ import {
   splitProps,
   Show,
   Index,
+  batch,
   createEffect,
+  createMemo,
+  on,
+  untrack,
   type JSX,
 } from "solid-js";
 import { isServer } from "solid-js/web";
@@ -287,29 +291,79 @@ export function CodeBlock(
     "style",
   ]);
   const raw = () => p.code.replace(/\n+$/, "");
-  const [result, setResult] = createSignal<HighlightResult>();
+  // The last highlight this block accepted, with the code it was made for.
+  const [highlight, setHighlight] = createSignal<{
+    code: string;
+    result: HighlightResult;
+  }>();
+  const [pending, setPending] = createSignal(false);
   createEffect(() => {
     const plugin = c.plugins?.code,
       code = raw(),
       language = p.language,
       isIncomplete = p.isIncomplete;
-    let stopped = false;
-    onCleanup(() => (stopped = true));
-    setResult(undefined);
-    if (plugin) {
-      const value = plugin.highlight(
+    if (!plugin) return;
+    const themes = c.shikiTheme ?? plugin.getThemes();
+    // Ignore results for code this block has already moved past
+    let current = true;
+    let resolved = false;
+    onCleanup(() => (current = false));
+    const accept = (value: HighlightResult) => {
+      if (!current) return;
+      resolved = true;
+      batch(() => {
+        setHighlight({ code, result: value });
+        setPending(false);
+      });
+    };
+    const value = untrack(() =>
+      plugin.highlight(
         {
           code,
           language: language as never,
-          themes: c.shikiTheme ?? plugin.getThemes(),
+          themes,
           isIncomplete,
         },
-        (value) => {
-          if (!stopped) setResult(value);
-        },
-      );
-      if (value) setResult(value);
-    }
+        accept,
+      ),
+    );
+    if (value) accept(value);
+    else
+      // A warm highlighter resolves in a microtask. Avoid rendering the
+      // pending state and then immediately replacing it on every chunk.
+      queueMicrotask(() => {
+        if (current && !resolved) setPending(true);
+      });
+  });
+  // The first and last scroll frames can run before the highlighter replies.
+  createEffect(
+    on(
+      () => c.isAnimating,
+      () => {
+        const last = highlight();
+        if (c.plugins?.code && last && last.code !== raw()) setPending(true);
+      },
+      { defer: true },
+    ),
+  );
+  const result = createMemo((): HighlightResult | undefined => {
+    const last = highlight(),
+      code = raw();
+    if (!(c.plugins?.code && last)) return undefined;
+    if (!pending() || last.code === code) return last.result;
+    // Keep the colors on the prefix while the highlighter catches up.
+    const rows = last.result.tokens;
+    const tail = rows.at(-1);
+    if (!(tail && code.startsWith(last.code))) return undefined;
+    const [rest, ...lines] = code.slice(last.code.length).split("\n");
+    return {
+      ...last.result,
+      tokens: [
+        ...rows.slice(0, -1),
+        rest ? [...tail, { content: rest } as HighlightToken] : tail,
+        ...lines.map((content) => [{ content } as HighlightToken]),
+      ],
+    };
   });
   return (
     <CodeContext.Provider

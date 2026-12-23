@@ -25,6 +25,7 @@ import {
   serializeSvgForDownload,
   svgToPngBlob,
 } from "./mermaid-utils";
+import { renderMermaidSvg } from "./mermaid-render";
 export function sanitizeMermaid(svg: string) {
   return DOMPurify.sanitize(svg, {
     USE_PROFILES: { html: true, svg: true, svgFilters: true },
@@ -251,14 +252,14 @@ export function MermaidControls(p: {
     const current = revision;
     try {
       let svg = p.svg;
-      if (format !== "mmd" && !svg) {
-        const result = await c.plugins?.mermaid
-          ?.getMermaid(c.mermaid?.config)
-          .render(
-            `sd-download-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-            p.chart,
-          );
-        svg = result?.svg ?? "";
+      const plugin = c.plugins?.mermaid;
+      if (format !== "mmd" && !svg && plugin) {
+        svg = await renderMermaidSvg({
+          chart: p.chart,
+          config: c.mermaid?.config,
+          plugin,
+          urlPolicy: c.urlPolicy,
+        });
       }
       if (disposed || current !== revision) return;
       const serialized =

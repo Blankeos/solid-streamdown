@@ -24,6 +24,11 @@ export type BlockProps = Omit<StreamdownProps, "children" | "dir"> & {
   parseOptions?: ParseOptions;
   /** Absolute source origin, for reveal identities across block restructuring. */
   sourceOffset?: number;
+  /**
+   * Internal: this block's slice of a document-wide tree (absolute positions),
+   * used when late definitions or footnotes make the message one document.
+   */
+  documentTree?: Root;
 };
 
 function shiftPositions(tree: Root, offset: number) {
@@ -88,6 +93,7 @@ export const Block: Component<BlockProps> = (props) => {
       }),
   );
   const baseTree = createMemo(() => {
+    if (props.documentTree) return props.documentTree;
     const content = normalized();
     const parsed = parseMarkdownTree(content, parserOptions() as ParseOptions);
     shiftPositions(parsed, offset());
