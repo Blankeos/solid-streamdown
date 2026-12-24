@@ -9,7 +9,7 @@ for AI chat interfaces. It draws from two reference implementations:
 - **Author**: Hayden Bleasel / Vercel, Inc.
 - **License**: Apache-2.0
 - **Copyright**: Copyright 2023 Vercel, Inc.
-- **Pinned ref**: `2.8.3`, commit `18addc5`
+- **Pinned ref**: `2.8.4`, commit `3cb4202`
 - **References**: renderer contracts, block parsing/direction, processing helpers,
   native controls/composables, animation/streaming behavior, feature plugins and
   README wording/structure
@@ -42,7 +42,7 @@ Streamdown 2.8.3 and retains Apache-2.0 provenance, not Svelte/MIT provenance.
 
 `src/plugins/{code,math,cjk,mermaid}.ts`, `src/plugin-types.ts`, and the
 newly adapted renderer helpers, public contracts and native UI/composable ports
-are based on Vercel Streamdown 2.8.3, commit `18addc5`. This includes block
+are based on Vercel Streamdown 2.8.4, commit `3cb4202`. This includes block
 splitting/direction, incomplete-fence helpers, HTML/tag preprocessing,
 remark/rehype helpers, code/table/link/image/Mermaid controls, table and language
 utilities, contexts, default components, translations/icons and class-prefix

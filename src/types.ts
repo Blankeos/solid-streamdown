@@ -207,10 +207,21 @@ export interface MermaidErrorComponentProps {
   cause?: unknown;
   chart: string;
   error: string;
+  /** Whether a last valid diagram is still shown below the error. */
+  hasFallback: boolean;
   retry: () => void;
 }
 
 export interface MermaidOptions {
   config?: import("./plugin-types").MermaidConfig | undefined;
   errorComponent?: Component<MermaidErrorComponentProps> | undefined;
+  /**
+   * Render diagrams exactly as Mermaid produces them, without applying the
+   * `rehype-harden` URL restrictions from `rehypePlugins` (HTML labels stay
+   * on, and images and links are not checked). Only use this when you
+   * restrict requests yourself, for example with a Content Security Policy:
+   * otherwise a diagram can load any image URL, which can leak data.
+   * @default false
+   */
+  unsecureRawMermaidRender?: boolean | undefined;
 }

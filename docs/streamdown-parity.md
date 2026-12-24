@@ -1,12 +1,67 @@
-# React Streamdown 2.8.3 acceptance checklist
+# React Streamdown 2.8.4 acceptance checklist
 
-Exact target: `streamdown@2.8.3`, `vercel/streamdown` reference commit `18addc5`
-(plugin packages `@streamdown/cjk@1.0.7`, `@streamdown/code@2.0.1`,
-`@streamdown/math@1.1.0`, `@streamdown/mermaid@1.0.6`, `remend@1.5.2`).
+Exact target: `streamdown@2.8.4`, `vercel/streamdown` reference commit `3cb4202`
+(plugin packages `@streamdown/cjk@1.0.8`, `@streamdown/code@2.0.2`,
+`@streamdown/math@1.1.0`, `@streamdown/mermaid@2.0.0`, `remend@1.5.3`).
 Goal: 1:1 functional API/behavior compatibility with native Solid component and
 JSX types, reactive props and owner-based lifecycle. The full functional surface
 is implemented. This checklist distinguishes implementation evidence from final
 verification and is not a declaration of exhaustive performance/security parity.
+
+## 2.8.4 update (2.8.3 -> 2.8.4, reference `18addc5` -> `3cb4202`)
+
+Ported natively with failing tests first (`test/streamdown-284*.test.ts(x)`,
+`test/mermaid-test-utils.ts`, `test/browser/scheduling-parity.spec.ts`):
+
+- Mermaid 2.0.0 (#819): Mermaid 12 (`^12.2.0`). Mermaid 12 defaults to the `elk`
+  layout and `neo` look; set `layout: "dagre"` and `look: "classic"` for the old
+  style. It needs Node 22.12+.
+- Mermaid URL hardening (#840, #857): when a `rehype-harden` entry restricts URLs
+  or `urlTransform` is given, the provider passes a `urlPolicy` through context.
+  HTML labels are turned off, disallowed images and CSS are stripped from the
+  source in linear time (50,000-character limit), and the SVG is checked before
+  it is shown or downloaded. `mermaid.unsecureRawMermaidRender` opts out. The
+  policy memo compares by value, so inline `rehypePlugins` arrays don't re-render
+  diagrams. The fork's DOMPurify pass still runs afterwards. The legacy
+  `StreamMarkdown` keeps its old behavior and gets no diagram URL policy.
+- Mermaid errors (#859): a broken edit shows its error above the last valid
+  diagram, with Retry; `errorComponent` receives `hasFallback`.
+- Code 2.0.2 (#852, #832, #831): a failed highlighter load is retried, custom
+  themes with missing or shared names get distinct cache keys, and streamed code
+  stays visible (existing token colors kept) while highlighting catches up.
+- CJK 1.0.8 and remend 1.5.3 (#822, #836, 91c047d, #823, #749): linear autolink
+  splitting, emphasis kept out of later autolink destinations, and bold/italic/
+  strike around a bare URL before CJK punctuation. With `plugins.cjk` the
+  provider turns on remend's `cjkAutolinkBoundary` unless it is set.
+- Pending inline markers (#633): `remend.pendingInlineMarkers` holds ambiguous
+  emphasis openers only while streaming; whitespace after empty list markers is kept.
+- Incomplete code fences (#851): a block stays incomplete until its real closing
+  fence; triple-backtick inline code doesn't open a block.
+- Direction (#810): with `dir="auto"`, the block still streaming takes its
+  direction from its first strong letter, then from the letter count once it
+  finishes. Detection ignores HTML tags, attributes and comments.
+- Pinned scroll (#830, #845): a pin pending when streaming ends still fires, rows
+  arriving with the final update stay in view, and a reader who scrolled up keeps
+  their position until a new stream starts (matching upstream, which re-pins on
+  restart; the earlier browser spec had asserted the opposite).
+- Late references (#834): with the default `Block`, a late link definition or
+  footnote no longer collapses the message into one block. Each block renders its
+  slice of one document-wide tree, so earlier code blocks and tables keep their
+  DOM and scroll position. A custom `BlockComponent`, a custom block splitter,
+  `normalizeHtmlIndentation` or CR line endings keep the old single-block path.
+- Animation (#829): word mode splits by grapheme too, so emoji and combining
+  marks stay together.
+- Tables (#846, #853): exports stay inside the selected table (nested tables
+  aren't duplicated), and KaTeX formulas are exported once (`$$...$$` in
+  Markdown, plain TeX in CSV/TSV).
+- Image download (#856): a failed response opens the image in a new tab instead
+  of saving the server's error page.
+
+Already satisfied natively and pinned by tests: plugin preset cache isolation
+(#824; the native cache keys plugins by identity) and settled characters not
+replaying when a later chunk extends them. Not applicable: the React-only
+`@types/react` peer (#838), the Strict Mode scroll case (#830), website, CI and
+dependency bumps.
 
 ## 2.8.3 update (2.8.1 -> 2.8.3, reference `9e8fb51` -> `18addc5`)
 
@@ -119,17 +174,17 @@ once on mount (no hydration flag re-render in Solid).
 
 ## Verified checks
 
-Verified against the 2.8.3 port checkout:
+Verified against the 2.8.4 port checkout:
 
-| Verification                                              | Result                                                                                                                                              |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run test:run`                                        | 663 tests passed across 30 files (plus 1 opt-in benchmark skipped)                                                                                  |
-| `bun run typecheck`, `bun run check:fix`, `bun run build` | Passed                                                                                                                                              |
-| `bun run test:types`                                      | Built-package consumer types passed, including the `exactOptionalPropertyTypes` check and the `/core` entry                                         |
-| `bun run test:browser`                                    | 37 of 37 Chromium tests passed (`long-reveal.spec.ts` now resamples running animations while settling, so a cancelled animation no longer masks it) |
-| `bun run test:hydration`                                  | 1 separate Chromium hydration test passed                                                                                                           |
-| `bun run test:ssr`                                        | Node SSR without browser globals passed, including the built core entry (raw HTML escaped, no `rehype-raw`/`parse5` imports)                        |
-| Gittydocs 0.0.9 build                                     | Passed against the Vike 0.5 fix (Blankeos/gittydocs#13): 30 static routes and `/llms.txt`                                                           |
+| Verification                                              | Result                                                                                                                       |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `bun run test:run`                                        | 867 tests passed across 39 files (plus 1 opt-in benchmark skipped)                                                           |
+| `bun run typecheck`, `bun run check:fix`, `bun run build` | Passed                                                                                                                       |
+| `bun run test:types`                                      | Built-package consumer types passed, including the `exactOptionalPropertyTypes` check and the `/core` entry                  |
+| `bun run test:browser`                                    | 37 of 37 Chromium tests passed                                                                                               |
+| `bun run test:hydration`                                  | 1 separate Chromium hydration test passed                                                                                    |
+| `bun run test:ssr`                                        | Node SSR without browser globals passed, including the built core entry (raw HTML escaped, no `rehype-raw`/`parse5` imports) |
+| Gittydocs 0.0.9 build                                     | Passed: 30 static routes pre-rendered                                                                                        |
 
 The 2.8.1 Gittydocs 0.0.7 build produced 30 static routes, 30 Markdown exports
 and `/llms.txt`; the configuration export retains all 42 `StreamdownProps`

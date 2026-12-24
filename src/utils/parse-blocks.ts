@@ -396,6 +396,14 @@ const reuseParsedBlocks = (
   };
 };
 
+/**
+ * Split a document into render blocks even when link definitions or footnotes
+ * make it one mdast tree. The renderer slices that tree by these blocks, so
+ * offsets must match the input: callers handle CR line endings themselves.
+ */
+export const splitDocumentBlocks = (markdown: string): string[] =>
+  copyBlocks(mergeTokensIntoBlocks(lexBlocks(markdown).tokens));
+
 export const parseMarkdownIntoBlocks = (markdown: string): string[] => {
   // Check if the markdown contains footnotes (references or definitions)
   // Footnote references: [^1], [^label], etc.

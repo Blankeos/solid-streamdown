@@ -67,6 +67,10 @@ export function ImageComponent(
     controller = request;
     try {
       const response = await fetch(src, { signal: request.signal });
+      if (!response.ok) {
+        // The body is an error page (e.g. an expired link), not the image
+        throw new Error(`Image request failed with status ${response.status}`);
+      }
       const blob = await response.blob();
       if (request.signal.aborted || src !== p.src) return;
       const original =
@@ -78,6 +82,7 @@ export function ImageComponent(
           : `${(p.alt || original || "image").replace(/\.[^/.]+$/, "")}.${blob.type.includes("jpeg") ? "jpg" : blob.type.includes("svg") ? "svg" : blob.type.includes("gif") ? "gif" : blob.type.includes("webp") ? "webp" : "png"}`;
       save(name, blob, blob.type);
     } catch {
+      // CORS or HTTP error fallback: open image in new tab for manual save
       if (!request.signal.aborted && src === p.src)
         window.open(src, "_blank", "noopener,noreferrer");
     }

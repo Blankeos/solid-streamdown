@@ -77,7 +77,10 @@ it("serializes layouts, coalesces pending source, preserves last success on fail
   calls[1].reject(new Error("incomplete syntax"));
   await tick();
   expect(root.querySelector("svg")?.textContent).toBe("first");
-  expect(root.querySelector('[role="alert"]')).toBeNull();
+  // 2.8.4 (#859): the error shows above the last valid diagram it kept.
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+    "incomplete syntax",
+  );
   setCode("final");
   calls[2].resolve({ svg: svg("final") });
   await tick();

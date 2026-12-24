@@ -1,5 +1,5 @@
 /**
- * Adapted from Vercel Streamdown 2.8.3 (@streamdown/mermaid 1.0.6).
+ * Adapted from Vercel Streamdown 2.8.4 (@streamdown/mermaid 2.0.0, Mermaid 12).
  * Copyright 2023 Vercel, Inc.
  * Licensed under Apache-2.0; see LICENSE-STREAMDOWN and ATTRIBUTION.md.
  */

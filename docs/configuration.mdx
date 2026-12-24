@@ -3,7 +3,7 @@ title: Configuration
 description: Core props and the exact upstream target.
 ---
 
-The target is React Streamdown **2.8.3**, not an unversioned latest API. Exported declarations in your installed package are the authority for available props. The functional surface is implemented; [the parity checklist](/streamdown-parity) maps source and fixtures and records final verification separately.
+The target is React Streamdown **2.8.4**, not an unversioned latest API. Exported declarations in your installed package are the authority for available props. The functional surface is implemented; [the parity checklist](/streamdown-parity) maps source and fixtures and records final verification separately.
 
 Defaults below describe native `Streamdown`, not the [legacy interface](/legacy). Omitted optional props have no configured value unless a fallback is described. These manual maps follow `src/types.ts` and the renderer defaults; they are display strings, not executable configuration.
 
@@ -100,7 +100,8 @@ Defaults below describe native `Streamdown`, not the [legacy interface](/legacy)
     },
     mermaid: {
       type: "MermaidOptions",
-      description: "Diagram configuration and a native Solid error component.",
+      description:
+        "Diagram configuration, a native Solid error component, and unsecureRawMermaidRender (default false): render diagrams exactly as Mermaid produces them, skipping the rehype-harden URL restrictions (HTML labels stay on, images and links are not checked). Only use with your own protection such as a CSP.",
     },
     BlockComponent: {
       type: "Component<BlockProps>",

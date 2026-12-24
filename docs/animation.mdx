@@ -13,6 +13,8 @@ description: Opt-in reveal and stream state callbacks.
 
 `animated={true}` uses word splitting, `fadeIn`, 150 ms duration, `ease`, and 40 ms stagger. Built-in styles include `fadeIn`, `blurIn`, and `slideUp`; custom animation names require corresponding `sd-<name>` keyframes in application CSS. Import the package stylesheet. Reduced-motion styles suppress motion.
 
+Words and characters are split by grapheme, so emoji and combining marks fade as one unit. With `Intl.Segmenter`, a streamed 👩 updates to 👩🏽‍💻 without restarting the fade.
+
 When `isAnimating` turns off, words that are still fading keep their running animation; Streamdown removes the animation wrappers only after the browser reports those finite `sd-*` animations finished, so the last words never pop in. Turning `animated` off or switching to `mode="static"` drops them immediately.
 
 Fenced code fades in as one unit on the shared timeline: growing the fence keeps its fade, and text after it keeps its timing. Code blocks render inside a wrapper `<div data-streamdown="code-block-wrapper">` that carries the fade; the package stylesheet keeps it a full-width block even if your CSS makes animated hosts `inline-block`. Selectors that relied on the code block being a direct child of its parent may need updating.

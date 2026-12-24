@@ -92,7 +92,7 @@ test("offscreen Mermaid skips work and renders the latest diagram on visibility"
   ).toContainText("latest");
   await expect(page.locator("[data-render-count]")).toHaveText("1");
 });
-test("stream pin is batched, respects manual unpin across restart and permits repin", async ({
+test("stream pin is batched, respects manual unpin, re-engages on a new stream and permits repin", async ({
   page,
 }) => {
   await fixture(page);
@@ -101,15 +101,26 @@ test("stream pin is batched, respects manual unpin across restart and permits re
   const scroll = page.locator('[data-streamdown="table-wrapper"] .sd-scroll');
   const distance = () =>
     scroll.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+  const scrollUp = () =>
+    scroll.evaluate((el) => {
+      el.scrollTop = 0;
+      el.dispatchEvent(new Event("scroll"));
+    });
   await expect.poll(distance).toBeLessThan(8);
-  await scroll.evaluate((el) => {
-    el.scrollTop = 0;
-    el.dispatchEvent(new Event("scroll"));
-  });
+  // A reader who scrolls up keeps their position for the rest of the stream.
+  await scrollUp();
+  await page.getByRole("button", { name: "Append rows" }).click();
+  await page.waitForTimeout(100);
+  expect(await scroll.evaluate((el) => el.scrollTop)).toBe(0);
+  // Streamdown 2.8.4 (#830): a new stream re-engages the pin.
   await page.getByRole("button", { name: "Toggle streaming" }).click();
   await page.getByRole("button", { name: "Toggle streaming" }).click();
   await page.getByRole("button", { name: "Append rows" }).click();
-  await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect.poll(distance).toBeLessThan(8);
+  await scrollUp();
+  await page.getByRole("button", { name: "Append rows" }).click();
+  await page.waitForTimeout(100);
+  expect(await scroll.evaluate((el) => el.scrollTop)).toBe(0);
   await scroll.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
     el.dispatchEvent(new Event("scroll"));
